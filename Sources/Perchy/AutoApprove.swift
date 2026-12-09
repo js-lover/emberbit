@@ -163,7 +163,7 @@ enum AutoApprove {
     /// The same body `SessionStore.resolve(_, .allow)` sends for a PermissionRequest.
     static var allowBody: Data {
         let out: [String: Any] = ["hookSpecificOutput": ["hookEventName": "PermissionRequest", "decision": ["behavior": "allow"]]]
-        return (try? JSONSerialization.data(withJSONObject: out)) ?? Data()
+        return (try? JSONSerialization.data(withJSONObject: out, options: .sortedKeys)) ?? Data()
     }
 
     /// Reads the user's settings; nil when off or nothing matches.
