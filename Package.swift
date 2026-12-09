@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Perchy",
+    name: "Emberbit",
     platforms: [.macOS(.v14)],
     dependencies: [
         // Auto-updates. Pinned exactly; bump deliberately after checking release notes.
@@ -10,12 +10,12 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "Perchy",
+            name: "Emberbit",
             dependencies: [.product(name: "Sparkle", package: "Sparkle")],
-            path: "Sources/Perchy",
+            path: "Sources/Emberbit",
             // The app bundle ships Sparkle.framework in Contents/Frameworks (see scripts/build.sh).
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
-        .testTarget(name: "PerchyTests", dependencies: ["Perchy"], path: "Tests/PerchyTests"),
+        .testTarget(name: "EmberbitTests", dependencies: ["Emberbit"], path: "Tests/EmberbitTests"),
     ]
 )

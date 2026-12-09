@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Perchy doesn't work as expected
+description: Something in Emberbit doesn't work as expected
 labels: ["bug"]
 body:
   - type: markdown
@@ -26,8 +26,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Perchy version
-      description: Menu-bar icon → About Perchy
+      label: Emberbit version
+      description: Menu-bar icon → About Emberbit
       placeholder: "1.0.0"
     validations:
       required: true
@@ -41,7 +41,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How did you install Perchy?
+      label: How did you install Emberbit?
       options:
         - Homebrew
         - DMG from GitHub Releases

@@ -1,23 +1,23 @@
-# Perchy
+# Emberbit
 
-<img src="Resources/AppIcon-1024.png" width="128" alt="Perchy app icon">
+<img src="Resources/AppIcon-1024.png" width="128" alt="Emberbit app icon">
 
 **A pixel-art bird that lives in your MacBook's notch and shows what Claude Code is doing, so you can approve, answer and reply without switching windows.**
 
 Türkçe: [README.tr.md](README.tr.md)
 
 <!-- TODO: add docs/images/hero.png (screenshot of the expanded island) -->
-![Perchy in the notch](docs/images/hero.png)
+![Emberbit in the notch](docs/images/hero.png)
 
-Perchy is a native macOS app (SwiftUI + AppKit). It sits in the notch like a Dynamic Island. On Macs without a notch it sits at the top centre of the menu bar. It follows your Claude Code sessions live through Claude Code hooks. Everything runs locally, with no account and no telemetry.
+Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a Dynamic Island. On Macs without a notch it sits at the top centre of the menu bar. It follows your Claude Code sessions live through Claude Code hooks. Everything runs locally, with no account and no telemetry.
 
 ## Features
 
 ### Live progress
-- **Compact island:** an animated Perchy on the left, with plan progress (`2/5`) or elapsed time. On the right, a Claude Code style spinning ✢ with changing verbs (*Pondering…, Levitating…*). Short labels appear for "needs approval", "waiting" and "done".
+- **Compact island:** an animated Emberbit on the left, with plan progress (`2/5`) or elapsed time. On the right, a Claude Code style spinning ✢ with changing verbs (*Pondering…, Levitating…*). Short labels appear for "needs approval", "waiting" and "done".
 - **Expanded island** (hover, or ⌥⌘C): project, current activity, elapsed time, step count, context-window gauge, the plan (TodoWrite / TaskCreate), recent steps, and a **Last reply** card that renders Claude's latest answer as Markdown, with short chat history.
 - **When a task finishes:** a summary from Claude's last message, plus a small celebration.
-- **Subagents:** mini Perchys appear under the mascot while Task/Agent subagents run.
+- **Subagents:** mini Emberbits appear under the mascot while Task/Agent subagents run.
 - Detects tasks you interrupted with Esc. Bursts of subagent events don't make the title flicker.
 
 ### Approve and answer from the notch
@@ -50,19 +50,19 @@ Perchy is a native macOS app (SwiftUI + AppKit). It sits in the notch like a Dyn
 Other hosts (Claude Desktop, VS Code, …) are brought to the front as an app.
 
 ### Other agents
-- **Codex CLI** and **Gemini CLI**: install or remove their hooks from Settings → Other agents (`~/.codex/hooks.json`, `~/.gemini/settings.json`, with a `.perchy.bak` backup made before the first write).
+- **Codex CLI** and **Gemini CLI**: install or remove their hooks from Settings → Other agents (`~/.codex/hooks.json`, `~/.gemini/settings.json`, with a `.emberbit.bak` backup made before the first write).
 - For Codex, approve the hooks once inside Codex with `/hooks`. After that, permissions can be granted from the notch.
 - Gemini shows status only.
 
 ### Plan limits (opt-in)
 - Shows 5-hour and 7-day usage percentages in the island's top bar. Hover to see the reset time.
-- Off by default. When you turn it on, Perchy reads Claude Code's login from the Keychain with `/usr/bin/security` and sends it only to `api.anthropic.com/api/oauth/usage`. The token is never stored.
+- Off by default. When you turn it on, Emberbit reads Claude Code's login from the Keychain with `/usr/bin/security` and sends it only to `api.anthropic.com/api/oauth/usage`. The token is never stored.
 - **This endpoint is unofficial and undocumented and may stop working at any time.**
 
 ### Phone push via ntfy
 - Permission requests, questions and finished tasks can be pushed to your phone through [ntfy](https://ntfy.sh), either ntfy.sh or your own server.
-- An unguessable topic (`perchy-…`) is generated for you. Subscribe to it in the ntfy app, and keep it secret: anyone who knows the topic can read the messages.
-- By default Perchy only pushes while you're away: when the screen is locked or asleep, or after 1/3/5/10 minutes with no keyboard or mouse input.
+- An unguessable topic (`emberbit-…`) is generated for you. Subscribe to it in the ntfy app, and keep it secret: anyone who knows the topic can read the messages.
+- By default Emberbit only pushes while you're away: when the screen is locked or asleep, or after 1/3/5/10 minutes with no keyboard or mouse input.
 - "Don't send command details" sends only the project and tool name. "Send test" checks the connection.
 
 ### Auto-approve list ("YOLO list")
@@ -87,32 +87,32 @@ Other hosts (Claude Desktop, VS Code, …) are brought to the front as an app.
 - All of this data stays on your Mac.
 
 ### Language and updates
-- English and Turkish UI: pick System / English / Türkçe at the top of Settings, or run `defaults write io.github.js-lover.perchy appLanguage en`.
+- English and Turkish UI: pick System / English / Türkçe at the top of Settings, or run `defaults write io.github.js-lover.emberbit appLanguage en`.
 - Automatic updates through **Sparkle 2**, signed with EdDSA. They are fully inert while `SUFeedURL` / `SUPublicEDKey` in `Info.plist` are empty.
 
 ## Install
 
-Perchy needs **macOS 14 (Sonoma) or later**.
+Emberbit needs **macOS 14 (Sonoma) or later**.
 
 **Homebrew**
 ```bash
-brew install --cask js-lover/tap/perchy
+brew install --cask js-lover/tap/emberbit
 ```
 
-**DMG:** download `Perchy-<version>.dmg` from [GitHub Releases](https://github.com/js-lover/perchy/releases), open it and drag Perchy to Applications. Release builds are universal (Apple Silicon and Intel), signed and notarized.
+**DMG:** download `Emberbit-<version>.dmg` from [GitHub Releases](https://github.com/js-lover/emberbit/releases), open it and drag Emberbit to Applications. Release builds are universal (Apple Silicon and Intel), signed and notarized.
 
 **Build from source** (needs Xcode / Swift 5.10+):
 ```bash
-git clone https://github.com/js-lover/perchy.git
-cd perchy
-scripts/build.sh --install     # builds Perchy.app, copies it to /Applications and launches it
+git clone https://github.com/js-lover/emberbit.git
+cd emberbit
+scripts/build.sh --install     # builds Emberbit.app, copies it to /Applications and launches it
 ```
 `build.sh` builds for Apple Silicon. Use `scripts/release.sh` for a universal DMG (see [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)).
 
 ## First run
 
-1. Perchy asks before it adds its hooks to `~/.claude/settings.json`. Your existing settings and their key order are kept, and the file is backed up first to `~/.claude/settings.json.perchy.bak`. Perchy only touches entries that contain `/perchy/`.
-2. Claude Code sessions you start **after** the hooks are installed show up in the notch. When Perchy updates, it refreshes its own hooks automatically.
+1. Emberbit asks before it adds its hooks to `~/.claude/settings.json`. Your existing settings and their key order are kept, and the file is backed up first to `~/.claude/settings.json.emberbit.bak`. Emberbit only touches entries that contain `/emberbit/`.
+2. Claude Code sessions you start **after** the hooks are installed show up in the notch. When Emberbit updates, it refreshes its own hooks automatically.
 3. macOS asks for these permissions when they're first needed:
    - **Automation** (Terminal, iTerm2, Ghostty): to focus the right tab and type your replies. Asked on your first quick reply or tab jump.
    - **Notifications**: for "done" and "waiting" alerts.
@@ -120,7 +120,7 @@ scripts/build.sh --install     # builds Perchy.app, copies it to /Applications a
 
 Try **Show demo** (⌘D in the menu-bar menu) to see the island without a real session.
 
-From the command line: `Perchy --install-hooks`, `Perchy --uninstall-hooks`.
+From the command line: `Emberbit --install-hooks`, `Emberbit --uninstall-hooks`.
 
 ## Keyboard shortcuts
 
@@ -147,50 +147,50 @@ Open Settings with ⌘, from the menu-bar icon. Highlights:
 - **Plan limits**, **phone notifications (ntfy)**, **auto-approve**, **other agents**, **shortcuts**.
 - **System:** language, launch at login, install or remove hooks, automatic updates.
 
-Environment variables for development: `PERCHY_DEBUG=1` (debug routes), `PERCHY_SETTINGS_PATH`, `PERCHY_STATS_PATH`.
+Environment variables for development: `EMBERBIT_DEBUG=1` (debug routes), `EMBERBIT_SETTINGS_PATH`, `EMBERBIT_STATS_PATH`.
 
 ## How it works
 
 Claude Code hooks (`SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Notification`, `Stop`, `SubagentStop`, `PreCompact`) post the event JSON with `curl` to `127.0.0.1:47811`. Request headers carry the terminal app and TTY.
 
-Permission and question requests stay open until you decide, and your answer goes back to Claude as the hook's output. If Perchy isn't running, `curl` fails at once and Claude Code carries on normally.
+Permission and question requests stay open until you decide, and your answer goes back to Claude as the hook's output. If Emberbit isn't running, `curl` fails at once and Claude Code carries on normally.
 
 Context usage, last replies and token counts are read incrementally from the session transcript.
 
 ## Privacy
 
-Perchy runs entirely on your Mac. It has no account, analytics, telemetry or crash reporting, and it makes **no network requests by default**. Plan limits, ntfy push and Sparkle updates each happen only if you enable or configure them.
+Emberbit runs entirely on your Mac. It has no account, analytics, telemetry or crash reporting, and it makes **no network requests by default**. Plan limits, ntfy push and Sparkle updates each happen only if you enable or configure them.
 
 The hook server listens on loopback only and rejects browser-originated requests (anything with an `Origin` header). Approvals only come from the island's buttons or your shortcuts.
 
-See [PRIVACY.md](PRIVACY.md) for exactly what Perchy reads, writes and sends.
+See [PRIVACY.md](PRIVACY.md) for exactly what Emberbit reads, writes and sends.
 
 ## Uninstall
 
-1. Click the menu-bar icon and choose **Uninstall hooks**. This removes only Perchy's entries from `~/.claude/settings.json`. If you installed Codex or Gemini hooks, remove them in Settings → Other agents.
-2. Quit Perchy and delete `/Applications/Perchy.app`. If you installed with Homebrew, run `brew uninstall --cask perchy`.
+1. Click the menu-bar icon and choose **Uninstall hooks**. This removes only Emberbit's entries from `~/.claude/settings.json`. If you installed Codex or Gemini hooks, remove them in Settings → Other agents.
+2. Quit Emberbit and delete `/Applications/Emberbit.app`. If you installed with Homebrew, run `brew uninstall --cask emberbit`.
 3. Optional leftovers:
-   - `~/Library/Application Support/Perchy` (stats)
-   - `~/Library/Caches/Perchy` (pasted images)
-   - backup files ending in `.perchy.bak` next to the settings files Perchy edited. You can restore from these if you ever need to.
+   - `~/Library/Application Support/Emberbit` (stats)
+   - `~/Library/Caches/Emberbit` (pasted images)
+   - backup files ending in `.emberbit.bak` next to the settings files Emberbit edited. You can restore from these if you ever need to.
 
 ## Building and testing
 
 ```bash
 swift build                                              # debug build
 swift test                                               # unit + integration tests
-$(swift build --show-bin-path)/Perchy                    # run the debug build
-$(swift build --show-bin-path)/Perchy --snapshot /tmp/snaps      # render every island state to PNG
-$(swift build --show-bin-path)/Perchy --icon /tmp/icon           # regenerate AppIcon.iconset / .icns / 1024 PNG
-$(swift build --show-bin-path)/Perchy --mascot-sheet /tmp/sheet  # contact sheets of every mascot mood
-PERCHY_DEBUG=1 $(swift build --show-bin-path)/Perchy     # enables GET /perchy/state and POST /perchy/debug-resolve/<allow|deny|answer>
+$(swift build --show-bin-path)/Emberbit                    # run the debug build
+$(swift build --show-bin-path)/Emberbit --snapshot /tmp/snaps      # render every island state to PNG
+$(swift build --show-bin-path)/Emberbit --icon /tmp/icon           # regenerate AppIcon.iconset / .icns / 1024 PNG
+$(swift build --show-bin-path)/Emberbit --mascot-sheet /tmp/sheet  # contact sheets of every mascot mood
+EMBERBIT_DEBUG=1 $(swift build --show-bin-path)/Emberbit     # enables GET /emberbit/state and POST /emberbit/debug-resolve/<allow|deny|answer>
 ```
 
 Release builds, signing, notarization and publishing are covered in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Project layout
 
-| File (`Sources/Perchy/`) | Role |
+| File (`Sources/Emberbit/`) | Role |
 |---|---|
 | `main.swift` | App delegate, menu-bar menu, CLI flags |
 | `HookServer` | Loopback HTTP server for hook events |
@@ -198,7 +198,7 @@ Release builds, signing, notarization and publishing are covered in [docs/DISTRI
 | `TranscriptReader`, `SubagentTracker` | Incremental transcript parsing (replies, usage), running subagents |
 | `NotchController`, `MenuBarScanner`, `SystemState` | Panel, screen choice, hover, menu-bar space, lock/sleep state |
 | `IslandView`, `RecentChatView`, `ClaudeSpinner` | SwiftUI island, last-reply card, spinner verbs |
-| `Mascot`, `PerchyArt` | Code-drawn pixel Perchy, icon and mascot-sheet generation |
+| `Mascot`, `EmberbitArt` | Code-drawn pixel Emberbit, icon and mascot-sheet generation |
 | `TerminalBridge`, `TerminalBackends` | Tab focus, quick reply and front-tab detection per terminal |
 | `HotKeyBindings` | Global shortcuts and the shortcut recorder |
 | `HookInstaller`, `OrderedJSON` | Order-preserving `settings.json` editing |
@@ -216,7 +216,7 @@ Release builds, signing, notarization and publishing are covered in [docs/DISTRI
 
 ## Mascot
 
-Perchy is a chubby little pixel-art bird perched on the edge of the notch, drawn entirely in code with no image files. Its moods:
+Emberbit is a chubby little pixel-art bird perched on the edge of the notch, drawn entirely in code with no image files. Its moods:
 
 | State | Animation |
 |---|---|
@@ -235,7 +235,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as desc
 
 ## Credits and disclaimer
 
-Perchy is an independent project, not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.
+Emberbit is an independent project, not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.
 
 Auto-updates are powered by [Sparkle](https://sparkle-project.org).
 

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Perchy are documented in this file.
+All notable changes to Emberbit are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
@@ -11,11 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 First public release.
 
 ### Island
-- Compact island in the notch (or the menu-bar centre on Macs without a notch) with an animated pixel-art Perchy, plan progress or elapsed time, and a Claude Code style spinner with changing verbs (English or Turkish).
+- Compact island in the notch (or the menu-bar centre on Macs without a notch) with an animated pixel-art Emberbit, plan progress or elapsed time, and a Claude Code style spinner with changing verbs (English or Turkish).
 - Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate) and recent steps.
 - Last reply card that renders Claude's latest answer as Markdown, with a short chat history.
 - Summary of Claude's last message and a small celebration when a task finishes.
-- Mini Perchys for running subagents; no title flicker during subagent bursts.
+- Mini Emberbits for running subagents; no title flicker during subagent bursts.
 - Detects tasks interrupted with Esc so sessions don't get stuck as running.
 - Multi-display support: notched screen, follow the mouse, or active screen; keeps clear of menus and status icons.
 
@@ -52,11 +52,11 @@ First public release.
 - Bash rules never match chained or redirected commands; questions and plan approval are never auto-approved.
 
 ### Distribution and security
-- Loopback-only hook server that rejects browser-originated requests; debug routes only with PERCHY_DEBUG=1.
+- Loopback-only hook server that rejects browser-originated requests; debug routes only with EMBERBIT_DEBUG=1.
 - Order-preserving edits to ~/.claude/settings.json with a backup; hooks refresh themselves after updates.
 - Sparkle 2 automatic updates (EdDSA signed), inert until configured.
 - Universal, signed and notarized DMG; Homebrew cask.
 - Automatic migration from the pre-release name Clawd Notch.
 - Privacy and security documentation, MIT license.
 
-[1.0.0]: https://github.com/js-lover/perchy/releases/tag/v1.0.0
+[1.0.0]: https://github.com/js-lover/emberbit/releases/tag/v1.0.0

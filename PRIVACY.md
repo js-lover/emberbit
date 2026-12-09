@@ -1,6 +1,6 @@
 # Privacy & Security
 
-Perchy runs entirely on your Mac. It has no account, no analytics, no telemetry, and no crash reporting.
+Emberbit runs entirely on your Mac. It has no account, no analytics, no telemetry, and no crash reporting.
 
 ## What it reads
 
@@ -14,7 +14,7 @@ Perchy runs entirely on your Mac. It has no account, no analytics, no telemetry,
 
 ## Network requests
 
-Perchy makes no network requests by default. Each of these happens only if you enable it:
+Emberbit makes no network requests by default. Each of these happens only if you enable it:
 
 - **Plan limits** (off by default): `GET https://api.anthropic.com/api/oauth/usage`. This endpoint is **unofficial and undocumented** and may change or stop working.
 - **Phone notifications** (off by default): sent to the ntfy server you set (default `https://ntfy.sh`). Anyone who knows your topic name can read those messages. Use "Don't send command details" to send only the project and tool name.
@@ -22,14 +22,14 @@ Perchy makes no network requests by default. Each of these happens only if you e
 
 ## What it writes
 
-- `~/.claude/settings.json`: Perchy's hook entries, after you approve. It backs the file up first to `settings.json.perchy.bak`, and only touches entries that contain `/perchy/`.
-- `~/.codex/hooks.json` and `~/.gemini/settings.json`: only if you install those hooks from Settings. Backups end in `.perchy.bak`.
-- `~/Library/Application Support/Perchy/stats.json`: local daily statistics.
-- `~/Library/Caches/Perchy/images`: images you paste into a reply.
+- `~/.claude/settings.json`: Emberbit's hook entries, after you approve. It backs the file up first to `settings.json.emberbit.bak`, and only touches entries that contain `/emberbit/`.
+- `~/.codex/hooks.json` and `~/.gemini/settings.json`: only if you install those hooks from Settings. Backups end in `.emberbit.bak`.
+- `~/Library/Application Support/Emberbit/stats.json`: local daily statistics.
+- `~/Library/Caches/Emberbit/images`: images you paste into a reply.
 
 ## Local hook server
 
-The server listens on `127.0.0.1` only, never on your network. Requests that carry a browser `Origin` header are rejected, so a web page cannot talk to it. Debug routes are off unless `PERCHY_DEBUG=1` is set.
+The server listens on `127.0.0.1` only, never on your network. Requests that carry a browser `Origin` header are rejected, so a web page cannot talk to it. Debug routes are off unless `EMBERBIT_DEBUG=1` is set.
 
 ## Auto-approve ("YOLO list")
 
@@ -49,4 +49,4 @@ Please open a private security advisory on GitHub (`Security` → `Report a vuln
 
 ---
 
-Perchy is an independent open-source project. It is not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.
+Emberbit is an independent open-source project. It is not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.

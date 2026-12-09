@@ -1,4 +1,4 @@
-# Contributing to Perchy
+# Contributing to Emberbit
 
 Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 
@@ -15,15 +15,15 @@ Requirements: macOS 14+, Xcode or a Swift 5.10+ toolchain.
 ```bash
 swift build                                          # debug build
 swift test                                           # all tests must pass
-$(swift build --show-bin-path)/Perchy                # run it
-$(swift build --show-bin-path)/Perchy --snapshot /tmp/snaps   # render every island state to PNG
-scripts/build.sh --install                           # build Perchy.app and install it to /Applications
+$(swift build --show-bin-path)/Emberbit                # run it
+$(swift build --show-bin-path)/Emberbit --snapshot /tmp/snaps   # render every island state to PNG
+scripts/build.sh --install                           # build Emberbit.app and install it to /Applications
 ```
 
 Useful while developing:
 
-- `PERCHY_DEBUG=1` turns on `GET /perchy/state` and `POST /perchy/debug-resolve/<allow|deny|answer>`.
-- `PERCHY_SETTINGS_PATH=/tmp/settings.json` and `PERCHY_STATS_PATH=/tmp/stats.json` keep your real Claude settings and stats untouched.
+- `EMBERBIT_DEBUG=1` turns on `GET /emberbit/state` and `POST /emberbit/debug-resolve/<allow|deny|answer>`.
+- `EMBERBIT_SETTINGS_PATH=/tmp/settings.json` and `EMBERBIT_STATS_PATH=/tmp/stats.json` keep your real Claude settings and stats untouched.
 - Use **Show demo** (⌘D in the menu-bar menu) to exercise the island without a real Claude Code session.
 
 ## Code style
@@ -31,16 +31,16 @@ Useful while developing:
 - **SwiftUI + AppKit.** Views live in SwiftUI. Windows, panels, the status item and system integration use AppKit. Match the style of the file you're editing.
 - **No new dependencies** unless discussed first. Sparkle is the only third-party package.
 - **Bilingual UI.** Every user-visible string is written in place as `L("Türkçe", "English")`. There are no `.lproj` tables. If you don't speak Turkish, write your best attempt or put the English text in both slots and say so in the PR. A maintainer will fix it.
-- **No network calls without opt-in.** Perchy makes no network requests by default. Any new request must be off by default, controlled by a clear setting, and documented in [PRIVACY.md](PRIVACY.md).
+- **No network calls without opt-in.** Emberbit makes no network requests by default. Any new request must be off by default, controlled by a clear setting, and documented in [PRIVACY.md](PRIVACY.md).
 - **Keep the hook server local.** It binds to `127.0.0.1` only and rejects requests with an `Origin` header. Don't loosen that.
 - **Be careful with user files.** Edits to `~/.claude/settings.json` (and the Codex/Gemini configs) must preserve key order, keep the user's own entries, and back the file up first.
 - Keep comments short and explain *why*, not *what*.
 
 ## Tests
 
-- New features and bug fixes need tests in `Tests/PerchyTests`. Pure logic (parsing, rules, matching, installers) should be unit tested. The hook server has integration tests.
+- New features and bug fixes need tests in `Tests/EmberbitTests`. Pure logic (parsing, rules, matching, installers) should be unit tested. The hook server has integration tests.
 - UI changes: run `--snapshot` and attach before/after images to the PR.
-- Never let a test touch real user files. Use the `PERCHY_*_PATH` overrides or temporary directories.
+- Never let a test touch real user files. Use the `EMBERBIT_*_PATH` overrides or temporary directories.
 
 ## Pull requests
 

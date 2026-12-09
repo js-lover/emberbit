@@ -1,0 +1,1398 @@
+import SwiftUI
+
+enum Palette {
+    static let orange = Color(red: 1.0, green: 0.604, blue: 0.235)      // #FF9A3C Emberbit tangerine
+    static let orangeLight = Color(red: 1.0, green: 0.741, blue: 0.478) // #FFBD7A
+    /// Emberbit's feathers: sunny body, soft highlight (see MascotRenderer).
+    static let sun = Color(red: 1.0, green: 0.835, blue: 0.31)          // #FFD54F
+    static let sunLight = Color(red: 1.0, green: 0.953, blue: 0.722)    // #FFF3B8
+    static let green = Color(red: 0.49, green: 0.85, blue: 0.56)
+    static let yellow = Color(red: 1.0, green: 0.80, blue: 0.36)
+    static let red = Color(red: 1.0, green: 0.45, blue: 0.42)
+    static let text = Color.white
+    static let text2 = Color.white.opacity(0.62)
+    static let text3 = Color.white.opacity(0.38)
+    static let card = Color.white.opacity(0.07)
+}
+
+// MARK: - Shape
+
+struct NotchShape: Shape {
+    var topRadius: CGFloat
+    var bottomRadius: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(topRadius, bottomRadius) }
+        set { topRadius = newValue.first; bottomRadius = newValue.second }
+    }
+
+    func path(in r: CGRect) -> Path {
+        let t = topRadius, b = bottomRadius
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.minX + t, y: r.minY + t), control: CGPoint(x: r.minX + t, y: r.minY))
+        p.addLine(to: CGPoint(x: r.minX + t, y: r.maxY - b))
+        p.addQuadCurve(to: CGPoint(x: r.minX + t + b, y: r.maxY), control: CGPoint(x: r.minX + t, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.maxX - t - b, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX - t, y: r.maxY - b), control: CGPoint(x: r.maxX - t, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.maxX - t, y: r.minY + t))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.maxX - t, y: r.minY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+private struct SizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
+}
+
+// MARK: - Root
+
+struct IslandRoot: View {
+    @ObservedObject var ctl: NotchController
+    @ObservedObject var store: SessionStore
+    @ObservedObject var system = SystemState.shared
+    @AppStorage(L10n.defaultsKey) private var appLanguage = "system" // re-render on UI language change
+
+    var body: some View {
+        VStack(spacing: 0) {
+            island
+            Spacer(minLength: 0)
+        }
+        .frame(width: NotchController.windowSize.width, height: NotchController.windowSize.height, alignment: .top)
+        .environment(\.animationsPaused, system.away)
+    }
+
+    private var topR: CGFloat { ctl.mode == .expanded ? 14 : 8 }
+    private var botR: CGFloat { ctl.mode == .expanded ? 28 : 13 }
+
+    private var attention: Bool {
+        !store.permissions.isEmpty || store.sessions.values.contains { $0.activity.isAttention }
+    }
+
+    @ViewBuilder
+    private var island: some View {
+        let geo = ctl.geo
+        ZStack(alignment: .top) {
+            switch ctl.mode {
+            case .hidden:
+                Color.clear
+                    .frame(width: geo.hasNotch ? geo.notchWidth - 6 : 120, height: geo.notchHeight)
+            case .compact:
+                CompactView(store: store, geo: geo, leftWing: ctl.leftWing, rightWing: ctl.rightWing)
+                    .padding(.horizontal, topR)
+                    .frame(width: ctl.compactSize.width + topR * 2, height: geo.notchHeight)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+            case .expanded:
+                ExpandedView(store: store, ctl: ctl, geo: geo)
+                    .padding(.horizontal, topR)
+                    .frame(width: NotchGeometry.expandedWidth + topR * 2)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        }
+        .background(Color.black)
+        .clipShape(NotchShape(topRadius: topR, bottomRadius: botR))
+        .overlay {
+            if attention && ctl.mode == .compact {
+                PulsingStroke(topR: topR, botR: botR)
+            }
+        }
+        .opacity(ctl.mode == .hidden && !geo.hasNotch ? 0 : 1)
+        .shadow(color: .black.opacity(ctl.mode == .expanded ? 0.55 : 0), radius: 22, y: 10)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { ctl.islandSize = $0 }
+        .offset(x: ctl.mode == .compact ? ctl.compactOffset : 0)
+        .contentShape(Rectangle())
+        .onTapGesture { if ctl.mode == .compact { ctl.togglePeek() } }
+    }
+}
+
+private struct PulsingStroke: View {
+    let topR: CGFloat
+    let botR: CGFloat
+    @State private var on = false
+    var body: some View {
+        NotchShape(topRadius: topR, bottomRadius: botR)
+            .stroke(Palette.orange, lineWidth: 1.5)
+            .opacity(on ? 0.9 : 0.15)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { on = true }
+            }
+    }
+}
+
+// MARK: - Compact
+
+struct CompactView: View {
+    @ObservedObject var store: SessionStore
+    let geo: NotchGeometry
+    let leftWing: CGFloat
+    let rightWing: CGFloat
+
+    var body: some View {
+        let s = store.displayed
+        let mood = s?.activity.mood ?? .idle
+        let pixel = max(1.4, min(2, floor((geo.notchHeight - 4) / 13 * 4) / 4))
+        let active = store.sessions.values.filter { $0.activity != .idle }.count
+        let showBadge = active > 1 && rightWing >= 70
+        HStack(spacing: 0) {
+            HStack(spacing: 5) {
+                MascotView(mood: mood, pixel: pixel, fps: (s?.activity.isWorking ?? false) || mood == .alert ? 12 : 6)
+                if leftWing >= 88 { LeftMeta(session: s) }
+                Spacer(minLength: 0)
+            }
+            .frame(width: leftWing)
+            if geo.hasNotch { Spacer(minLength: geo.notchWidth) }
+            HStack(spacing: 5) {
+                Spacer(minLength: 0)
+                RightStatus(session: s, hasPermission: store.permissions.contains { $0.questions.isEmpty },
+                            maxWidth: rightWing - (showBadge ? 22 : 4))
+                if showBadge {
+                    Text("\(active)")
+                        .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Palette.orangeLight))
+                }
+            }
+            .frame(width: rightWing)
+            .padding(.trailing, 2)
+        }
+        .clipped()
+    }
+}
+
+/// Left wing, next to the mascot: plan progress when there is a plan, otherwise elapsed time.
+struct LeftMeta: View {
+    let session: Session?
+    var body: some View {
+        if let s = session, !s.todos.isEmpty {
+            HStack(spacing: 4) {
+                ProgressRing(done: s.doneTodos, total: s.todos.count, showLabel: false)
+                    .frame(width: 12, height: 12)
+                Text("\(s.doneTodos)/\(s.todos.count)")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Palette.text2)
+            }
+        } else if let s = session, let start = s.startedAt, s.activity != .idle {
+            TimelineView(.periodic(from: .now, by: 1)) { tl in
+                let secs = Int((s.finishedAt ?? tl.date).timeIntervalSince(start))
+                Text(String(format: "%d:%02d", secs / 60, secs % 60))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Palette.text3)
+            }
+        }
+    }
+}
+
+/// Right wing: Claude-style spinner while working, or a short state label — sized to fit `maxWidth`.
+struct RightStatus: View {
+    let session: Session?
+    let hasPermission: Bool
+    var maxWidth: CGFloat = 120
+
+    var body: some View {
+        Group {
+            if hasPermission || session?.activity == .needsPermission {
+                label(L("Onay lazım", "Needs approval"), color: Palette.orange) { PulseBadge(symbol: "exclamationmark", color: Palette.orange).frame(width: 16, height: 16) }
+            } else if session?.activity == .waitingInput {
+                label(L("Seni bekliyor", "Waiting for you"), color: Palette.yellow) { PulseBadge(symbol: "questionmark", color: Palette.yellow).frame(width: 16, height: 16) }
+            } else if session?.activity == .done {
+                label(L("Bitti", "Done"), color: Palette.green) {
+                    Image(systemName: "checkmark.circle.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.green)
+                }
+            } else if session != nil {
+                ClaudeSpinnerText(seed: abs(session?.id.hashValue ?? 0) % 997, fontSize: 11.5, maxWidth: maxWidth)
+            }
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        .animation(.spring(response: 0.35), value: session?.activity)
+    }
+
+    @ViewBuilder
+    private func label<I: View>(_ text: String, color: Color, @ViewBuilder icon: () -> I) -> some View {
+        let fits = TextMetrics.width(text, size: 11.5, weight: .bold) + 21 <= maxWidth
+        HStack(spacing: 5) {
+            icon()
+            if fits {
+                Text(text)
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+}
+
+struct PulseBadge: View {
+    let symbol: String
+    let color: Color
+    @State private var big = false
+    var body: some View {
+        ZStack {
+            Circle().fill(color.opacity(0.25)).scaleEffect(big ? 1.25 : 0.8)
+            Circle().fill(color).frame(width: 15, height: 15)
+            Image(systemName: symbol).font(.system(size: 9, weight: .black)).foregroundStyle(.black)
+        }
+        .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { big = true } }
+    }
+}
+
+struct ProgressRing: View {
+    let done: Int
+    let total: Int
+    var showLabel = true
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.15), lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
+                .stroke(AngularGradient(colors: [Palette.orange, Palette.sun, Palette.orange], center: .center),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.spring, value: done)
+            if showLabel {
+                Text("\(done)")
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+            }
+        }
+        .frame(minWidth: 10, minHeight: 10)
+    }
+}
+
+/// Four orange pixels chasing each other around a square.
+struct PixelSpinner: View {
+    @Environment(\.animationsPaused) private var paused
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 10, paused: paused)) { tl in
+            let f = Int(tl.date.timeIntervalSinceReferenceDate * 10) % 8
+            let spots: [(Int, Int)] = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
+            Canvas { ctx, _ in
+                for i in 0..<8 {
+                    let age = (f - i + 8) % 8
+                    guard age < 4 else { continue }
+                    let (x, y) = spots[i]
+                    // Head of the trail in Emberbit yellow, fading into tangerine.
+                    let c = age == 0 ? Palette.sun : Palette.orange.opacity(1 - Double(age) * 0.22)
+                    ctx.fill(Path(CGRect(x: CGFloat(x) * 5, y: CGFloat(y) * 5, width: 4, height: 4)), with: .color(c))
+                }
+            }
+            .frame(width: 14, height: 14)
+        }
+    }
+}
+
+// MARK: - Expanded
+
+struct ExpandedView: View {
+    @ObservedObject var store: SessionStore
+    @ObservedObject var ctl: NotchController
+    @ObservedObject var limits = UsageLimits.shared
+    let geo: NotchGeometry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            topBar
+            if ctl.composing {
+                NewChatComposer(store: store, ctl: ctl)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if store.sessions.count > 1 {
+                SessionTabs(store: store)
+            }
+            if let s = store.displayed,
+               s.activity != .idle || !store.permissions(for: s.id).isEmpty || store.sessions.count == 1 || store.selectedId == s.id {
+                SessionDetail(session: s, store: store, ctl: ctl)
+                    .id(s.id)
+                    .transition(.opacity)
+            } else {
+                EmptyStateView(store: store, recent: store.primary)
+            }
+        }
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: store.displayed?.id)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 16)
+        .modifier(ImageDropModifier(ctl: ctl))
+        .onAppear { limits.refresh() }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Palette.orange).frame(width: 6, height: 6)
+            if limits.enabled && (limits.fiveHour != nil || limits.sevenDay != nil) {
+                UsageChip()
+            } else {
+                Text("Emberbit")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.orangeLight)
+            }
+            Spacer(minLength: geo.hasNotch ? geo.notchWidth : 10)
+            let n = store.sessions.count
+            Text(n == 0 ? L("boşta", "idle") : (n > 1 ? L("\(n) oturum\(cycleHint)", "\(n) sessions\(cycleHint)") : L("1 oturum", "1 session")))
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.text3)
+            Button {
+                withAnimation(.spring(response: 0.3)) { ctl.setComposing(!ctl.composing) }
+            } label: {
+                Image(systemName: ctl.composing ? "xmark" : "square.and.pencil")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(ctl.composing ? Palette.text2 : Palette.orangeLight)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(Color.white.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .help(L("Yeni Claude sohbeti başlat", "Start a new Claude chat"))
+        }
+        .frame(height: geo.notchHeight)
+    }
+
+    private var cycleHint: String {
+        guard let b = HotKeyAction.next.current() else { return "" }
+        return " · " + b.display
+    }
+}
+
+/// One tab per session; click to show it, double-click to jump to its terminal.
+struct SessionTabs: View {
+    @ObservedObject var store: SessionStore
+
+    var body: some View {
+        let shownId = store.displayed?.id
+        let list = Array(store.tabs.prefix(5))
+        HStack(spacing: 6) {
+            ForEach(list) { s in
+                let selected = s.id == shownId
+                let hasPermission = store.permissions.contains { $0.sessionId == s.id }
+                HStack(spacing: 5) {
+                    MascotView(mood: s.activity.mood, pixel: 1, fps: 8)
+                    Text(s.name)
+                        .font(.system(size: 10.5, weight: selected ? .bold : .semibold, design: .rounded))
+                        .foregroundStyle(selected ? Palette.text : Palette.text2)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    AgentTag(agent: s.agent)
+                    TabBadge(activity: s.activity, hasPermission: hasPermission)
+                }
+                .padding(.leading, 6)
+                .padding(.trailing, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule().fill(selected ? Palette.orange.opacity(0.18) : Palette.card)
+                        .overlay(Capsule().stroke(selected ? Palette.orange.opacity(0.7) : .clear, lineWidth: 1))
+                )
+                .contentShape(Capsule())
+                .onTapGesture(count: 2) { store.focusTerminal(for: s) }
+                .onTapGesture { withAnimation(.spring(response: 0.3)) { store.select(s.id) } }
+                .help(L("Tıkla: göster · Çift tıkla: terminale git", "Click: show · Double-click: go to terminal"))
+            }
+            if store.tabs.count > list.count {
+                Text("+\(store.tabs.count - list.count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+struct TabBadge: View {
+    let activity: Activity
+    let hasPermission: Bool
+    var body: some View {
+        Group {
+            if hasPermission || activity.isAttention {
+                Circle().fill(Palette.yellow).frame(width: 6, height: 6)
+            } else if activity == .done {
+                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(Palette.green)
+            } else if activity.isWorking {
+                Circle().fill(Palette.orange).frame(width: 6, height: 6)
+            } else {
+                Circle().fill(Palette.text3.opacity(0.6)).frame(width: 5, height: 5)
+            }
+        }
+        .frame(width: 8)
+    }
+}
+
+struct SessionDetail: View {
+    let session: Session
+    @ObservedObject var store: SessionStore
+    @ObservedObject var ctl: NotchController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            ForEach(store.permissions(for: session.id).prefix(1)) { p in
+                Group {
+                    if p.questions.isEmpty {
+                        PermissionCard(permission: p, store: store)
+                    } else {
+                        QuestionCard(permission: p, store: store, ctl: ctl)
+                    }
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if session.activity == .done, !session.summary.isEmpty {
+                SummaryCard(text: session.summary)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if !session.todos.isEmpty {
+                TodoListView(todos: session.todos)
+            } else if !session.recent.isEmpty {
+                RecentListView(events: session.recent)
+            }
+            RecentChatCard(turns: session.recentTurns, showPreview: !(session.activity == .done && !session.summary.isEmpty))
+            if session.canQuickReply && store.permissions(for: session.id).isEmpty {
+                QuickReplyField(sessionId: session.id, store: store, ctl: ctl)
+            }
+            if session.activity == .waitingInput || session.activity == .done || (session.activity == .needsPermission && store.permissions(for: session.id).isEmpty) {
+                HStack {
+                    Spacer()
+                    if session.activity == .done {
+                        NotchButton(title: L("Kapat", "Dismiss"), style: .subtle) { store.dismiss(session.id) }
+                    }
+                    NotchButton(title: L("Terminale git", "Go to terminal"), icon: "arrow.up.forward.app", style: .primary) {
+                        store.focusTerminal(for: session)
+                    }
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(RadialGradient(colors: [Palette.orange.opacity(0.28), .clear], center: .center, startRadius: 2, endRadius: 46))
+                MascotView(mood: session.activity.mood, pixel: 3.5)
+            }
+            .frame(width: 76, height: 58)
+            .overlay(alignment: .bottom) { SubagentMascots(agents: session.activeSubagents).offset(y: 8) }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(session.name)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    AgentTag(agent: session.agent)
+                    StatusPill(activity: session.activity)
+                }
+                Text(session.statusText)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.text2)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.2), value: session.statusText)
+                if !session.prompt.isEmpty {
+                    Text("“\(session.prompt)”")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Palette.text3)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 3) {
+                if session.activity.isWorking {
+                    Button { store.dismiss(session.id) } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8.5, weight: .heavy))
+                            .foregroundStyle(Palette.text3)
+                            .frame(width: 16, height: 16)
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .help(L("Takılı kaldıysa: bu oturumu durdu olarak işaretle", "If it's stuck: mark this session as stopped"))
+                }
+                if let start = session.startedAt {
+                    ElapsedText(start: start, end: session.finishedAt)
+                }
+                if session.toolCount > 0 {
+                    Text(L("\(session.toolCount) adım", L10n.count(session.toolCount, "step")))
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(Palette.text3)
+                }
+                if session.contextTokens > 0 {
+                    ContextGauge(tokens: session.contextTokens, window: session.contextWindow)
+                }
+            }
+        }
+    }
+}
+
+struct StatusPill: View {
+    let activity: Activity
+    var body: some View {
+        let (label, color): (String, Color) = {
+            switch activity {
+            case .idle: return (L("boşta", "idle"), Palette.text3)
+            case .thinking, .compacting: return (L("düşünüyor", "thinking"), Palette.orangeLight)
+            case .reading, .searching, .web: return (L("araştırıyor", "researching"), Palette.orangeLight)
+            case .editing, .running, .delegating: return (L("çalışıyor", "working"), Palette.orange)
+            case .waitingInput: return (L("seni bekliyor", "waiting for you"), Palette.yellow)
+            case .needsPermission: return (L("onay lazım", "needs approval"), Palette.yellow)
+            case .done: return (L("bitti", "done"), Palette.green)
+            }
+        }()
+        Text(label)
+            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(color.opacity(0.16)))
+    }
+}
+
+struct ElapsedText: View {
+    let start: Date
+    let end: Date?
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            let secs = Int((end ?? tl.date).timeIntervalSince(start))
+            Text(secs >= 3600 ? String(format: "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
+                              : String(format: "%d:%02d", secs / 60, secs % 60))
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(end == nil ? Palette.text : Palette.green)
+        }
+    }
+}
+
+// MARK: - Permission card
+
+struct PermissionCard: View {
+    let permission: PendingPermission
+    @ObservedObject var store: SessionStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Image(systemName: permission.icon)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Palette.orange))
+                Text(permission.title)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                Spacer()
+                Text(permission.toolName)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Palette.text3)
+            }
+            if !permission.diff.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(permission.detail)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(Palette.text3)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    DiffView(lines: permission.diff)
+                }
+            } else if !permission.detail.isEmpty {
+                Text(permission.detail)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Palette.text.opacity(0.88))
+                    .lineLimit(4)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06)))
+            }
+            HStack(spacing: 7) {
+                if permission.terminalOnly {
+                    Spacer()
+                    NotchButton(title: L("Terminalde yanıtla", "Answer in terminal"), icon: "arrow.up.forward.app", style: .primary) {
+                        store.resolve(permission.id, .terminal)
+                    }
+                } else {
+                    NotchButton(title: L("Reddet", "Deny"), style: .danger) { store.resolve(permission.id, .deny) }
+                    NotchButton(title: "Terminal", icon: "arrow.up.forward.app", style: .subtle) { store.resolve(permission.id, .terminal) }
+                    Spacer(minLength: 0)
+                    if permission.canAlwaysAllow {
+                        NotchButton(title: L("Hep izin ver", "Always allow"), style: .subtle) { store.resolve(permission.id, .allowAlways) }
+                    }
+                    NotchButton(title: L("İzin ver", "Allow"), icon: "checkmark", style: .primary) { store.resolve(permission.id, .allow) }
+                }
+            }
+            if !permission.terminalOnly {
+                Text(L("⌥⌘↩ izin ver  ·  ⌥⌘⌫ reddet", "⌥⌘↩ allow  ·  ⌥⌘⌫ deny"))
+                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.orange.opacity(0.45), lineWidth: 1))
+        )
+    }
+}
+
+struct NotchButton: View {
+    enum Style { case primary, subtle, danger }
+    let title: String
+    var icon: String? = nil
+    let style: Style
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let icon { Image(systemName: icon).font(.system(size: 10, weight: .bold)) }
+                Text(title).font(.system(size: 11.5, weight: .bold, design: .rounded))
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .foregroundStyle(fg)
+            .background(Capsule().fill(bg.opacity(hover ? 1 : 0.88)))
+            .scaleEffect(hover ? 1.04 : 1)
+            .animation(.spring(response: 0.25), value: hover)
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+
+    private var fg: Color {
+        switch style {
+        case .primary: return .black
+        case .subtle: return Palette.text
+        case .danger: return Palette.red
+        }
+    }
+    private var bg: Color {
+        switch style {
+        case .primary: return Palette.orange
+        case .subtle: return Color.white.opacity(0.12)
+        case .danger: return Palette.red.opacity(0.16)
+        }
+    }
+}
+
+// MARK: - Todos / recent
+
+struct TodoListView: View {
+    let todos: [TodoItem]
+
+    var body: some View {
+        let done = todos.filter { $0.status == "completed" }.count
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("Plan")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .textCase(.uppercase)
+                Spacer()
+                Text("\(done)/\(todos.count)")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Palette.text2)
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.1))
+                    Capsule()
+                        .fill(LinearGradient(colors: [Palette.orange, Palette.orangeLight], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(6, g.size.width * CGFloat(done) / CGFloat(max(1, todos.count))))
+                        .animation(.spring(response: 0.5), value: done)
+                }
+            }
+            .frame(height: 5)
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(window) { t in
+                    TodoRow(todo: t)
+                }
+            }
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.card))
+    }
+
+    private var window: [TodoItem] {
+        let maxRows = 5
+        guard todos.count > maxRows else { return todos }
+        let cur = todos.firstIndex { $0.status == "in_progress" }
+            ?? todos.firstIndex { $0.status == "pending" } ?? todos.count - 1
+        let start = max(0, min(cur - 1, todos.count - maxRows))
+        return Array(todos[start..<start + maxRows])
+    }
+}
+
+struct TodoRow: View {
+    let todo: TodoItem
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                switch todo.status {
+                case "completed":
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.green)
+                case "in_progress":
+                    Image(systemName: "circle.dotted.circle").foregroundStyle(Palette.orange)
+                        .symbolEffect(.pulse, options: .repeating)
+                default:
+                    Image(systemName: "circle").foregroundStyle(Palette.text3)
+                }
+            }
+            .font(.system(size: 12, weight: .semibold))
+            Text(todo.status == "in_progress" ? todo.activeForm : todo.content)
+                .font(.system(size: 12, weight: todo.status == "in_progress" ? .semibold : .regular))
+                .foregroundStyle(todo.status == "completed" ? Palette.text3 : (todo.status == "in_progress" ? Palette.text : Palette.text2))
+                .strikethrough(todo.status == "completed", color: Palette.text3)
+                .lineLimit(1)
+        }
+    }
+}
+
+struct RecentListView: View {
+    let events: [ToolEvent]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(events.prefix(3).enumerated()), id: \.element.id) { i, e in
+                HStack(spacing: 8) {
+                    Image(systemName: e.icon)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(i == 0 ? Palette.orange : Palette.text3)
+                        .frame(width: 16)
+                    Text(e.text)
+                        .font(.system(size: 11.5, weight: i == 0 ? .semibold : .regular))
+                        .foregroundStyle(i == 0 ? Palette.text : Palette.text2)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer()
+                    TimelineView(.periodic(from: .now, by: 5)) { tl in
+                        Text(rel(e.date, now: tl.date))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(Palette.text3)
+                    }
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.35), value: events.map(\.id))
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.card))
+    }
+
+    private func rel(_ d: Date, now: Date) -> String {
+        let s = Int(now.timeIntervalSince(d))
+        if s < 5 { return L("şimdi", "now") }
+        if s < 60 { return L("\(s)sn", "\(s)s") }
+        return L("\(s / 60)dk", "\(s / 60)m")
+    }
+}
+
+struct EmptyStateView: View {
+    @ObservedObject var store: SessionStore
+    let recent: Session?
+    @State private var installed = HookInstaller.isInstalled()
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(RadialGradient(colors: [Palette.orange.opacity(0.22), .clear], center: .center, startRadius: 2, endRadius: 46))
+                MascotView(mood: installed ? .waving : .idle, pixel: 3.5)
+            }
+            .frame(width: 76, height: 58)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(installed ? L("Selam! Ben Emberbit.", "Hi! I'm Emberbit.") : L("Hook'lar kurulu değil", "Hooks aren't installed"))
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                Text(installed
+                     ? (recent.map { L("Son iş: \($0.name) · \($0.statusText)", "Last task: \($0.name) · \($0.statusText)") } ?? store.todayLine ?? L("Claude Code'a bir görev ver, ilerlemeyi burada izle.", "Give Claude Code a task and watch the progress here."))
+                     : L("Claude Code olaylarını görebilmem için hook'ları kurmam lazım.", "I need to install the hooks to see Claude Code events."))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Palette.text2)
+                    .lineLimit(2)
+                if installed {
+                    NotchButton(title: L("Yeni sohbet", "New chat"), icon: "square.and.pencil", style: .primary) {
+                        NotificationCenter.default.post(name: .emberbitStartCompose, object: nil)
+                    }
+                    .padding(.top, 2)
+                }
+                if !installed {
+                    NotchButton(title: L("Hook'ları kur", "Install hooks"), icon: "wand.and.stars", style: .primary) {
+                        if (try? HookInstaller.install()) != nil { installed = true }
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+// MARK: - Diff / summary
+
+struct DiffView: View {
+    let lines: [DiffLine]
+    var maxLines = 9
+
+    var body: some View {
+        let shown = Array(lines.prefix(maxLines))
+        let adds = lines.filter { $0.kind == .add }.count
+        let dels = lines.filter { $0.kind == .del }.count
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(shown) { line in
+                HStack(spacing: 6) {
+                    Text(prefix(line.kind))
+                        .foregroundStyle(color(line.kind))
+                        .frame(width: 8)
+                    Text(line.kind == .gap ? "⋯" : (line.text.isEmpty ? " " : line.text))
+                        .foregroundStyle(line.kind == .ctx || line.kind == .gap ? Palette.text3 : Palette.text.opacity(0.92))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 10.5, design: .monospaced))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 1.5)
+                .background(background(line.kind))
+            }
+            HStack(spacing: 8) {
+                if lines.count > maxLines {
+                    Text(L("+\(lines.count - maxLines) satır daha", "+" + L10n.count(lines.count - maxLines, "more line")))
+                        .foregroundStyle(Palette.text3)
+                }
+                Spacer()
+                if adds > 0 { Text("+\(adds)").foregroundStyle(Palette.green) }
+                if dels > 0 { Text("−\(dels)").foregroundStyle(Palette.red) }
+            }
+            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+            .padding(.horizontal, 7)
+            .padding(.top, 4)
+        }
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.05)))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
+    private func prefix(_ k: DiffLine.Kind) -> String {
+        switch k { case .add: return "+"; case .del: return "−"; case .ctx: return " "; case .gap: return " " }
+    }
+    private func color(_ k: DiffLine.Kind) -> Color {
+        switch k { case .add: return Palette.green; case .del: return Palette.red; default: return Palette.text3 }
+    }
+    private func background(_ k: DiffLine.Kind) -> Color {
+        switch k {
+        case .add: return Palette.green.opacity(0.13)
+        case .del: return Palette.red.opacity(0.13)
+        default: return .clear
+        }
+    }
+}
+
+struct SummaryCard: View {
+    let text: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: "text.bubble.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.green)
+                .padding(.top, 1)
+            Text(text)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Palette.text.opacity(0.85))
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.green.opacity(0.08)))
+    }
+}
+
+// MARK: - Quick reply
+
+struct QuickReplyField: View {
+    let sessionId: String
+    @ObservedObject var store: SessionStore
+    @ObservedObject var ctl: NotchController
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+        if !ctl.attachments.isEmpty && !ctl.composing {
+            AttachmentStrip(ctl: ctl)
+        }
+        HStack(spacing: 8) {
+            AttachButton(ctl: ctl) { focused = true }
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Palette.text3))
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.text)
+                .focused($focused)
+                .onSubmit(send)
+                .onExitCommand { focused = false }
+            Button(action: send) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(.black)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(canSend ? Palette.orange : Palette.text3))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canSend)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 5)
+        .padding(.vertical, 5)
+        .background(
+            Capsule().fill(Color.white.opacity(0.07))
+                .overlay(Capsule().stroke(focused ? Palette.orange.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1))
+        )
+        .contentShape(Capsule())
+        .onTapGesture { ctl.setTyping(true); focused = true }
+        .onChange(of: focused) { _, on in ctl.setTyping(on) }
+        .onDisappear { if focused { ctl.setTyping(false) } }
+        }
+    }
+
+    private var canSend: Bool {
+        !text.trimmingCharacters(in: .whitespaces).isEmpty || (!ctl.attachments.isEmpty && !ctl.composing)
+    }
+
+    private var placeholder: String {
+        (store.session(sessionId)?.activity.isWorking ?? false) ? L("Sıraya mesaj ekle…", "Queue a message…") : L("Claude'a yanıt yaz…", "Reply to Claude…")
+    }
+
+    private func send() {
+        guard canSend else { return }
+        store.sendReply(ImageAttachments.compose(text, ctl.composing ? [] : ctl.attachments), to: sessionId)
+        if !ctl.composing { ctl.clearAttachments() }
+        text = ""
+        focused = false
+    }
+}
+
+// MARK: - Context gauge
+
+struct ContextGauge: View {
+    let tokens: Int
+    let window: Int
+
+    var body: some View {
+        let frac = min(1, Double(tokens) / Double(max(1, window)))
+        let color = frac < 0.5 ? Palette.green : (frac < 0.8 ? Palette.yellow : Palette.red)
+        HStack(spacing: 4) {
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12))
+                Capsule().fill(color).frame(width: max(2, 34 * frac))
+            }
+            .frame(width: 34, height: 4)
+            Text(Self.short(tokens))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Palette.text3)
+        }
+        .help(L("Bağlam: \(tokens) / \(window) token (%\(Int(frac * 100)))", "Context: \(tokens) / \(window) tokens (\(Int(frac * 100))%)"))
+    }
+
+    static func short(_ n: Int) -> String {
+        n >= 1_000_000 ? String(format: "%.1fM", Double(n) / 1_000_000) : "\(n / 1000)k"
+    }
+}
+
+// MARK: - AskUserQuestion
+
+struct QuestionCard: View {
+    let permission: PendingPermission
+    @ObservedObject var store: SessionStore
+    var ctl: NotchController? = nil
+    @State private var picks: [Int: Set<Int>] = [:]
+    @State private var notes: [Int: String] = [:]
+    @State private var step = 0
+    @State private var forward = true
+    @FocusState private var noteFocused: Bool
+
+    private var questions: [AskQuestion] { permission.questions }
+    private var q: AskQuestion { questions[min(step, questions.count - 1)] }
+    private var isLast: Bool { step >= questions.count - 1 }
+
+    private func note(_ id: Int) -> String { (notes[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func answered(_ id: Int) -> Bool { !(picks[id] ?? []).isEmpty || !note(id).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            progress
+            questionView(q)
+                .id(step)
+                .transition(.asymmetric(
+                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .opacity))
+            HStack(spacing: 8) {
+                if step > 0 {
+                    NotchButton(title: L("Geri", "Back"), icon: "chevron.left", style: .subtle) { go(step - 1) }
+                }
+                NotchButton(title: L("Terminalde", "In terminal"), icon: "arrow.up.forward.app", style: .subtle) {
+                    store.resolve(permission.id, .terminal)
+                }
+                Spacer()
+                // Single choice advances on tap; multi choice / a typed note needs an explicit step.
+                if q.multiSelect || !note(q.id).isEmpty {
+                    NotchButton(title: isLast ? L("Gönder", "Send") : L("İleri", "Next"),
+                                icon: isLast ? "paperplane.fill" : "chevron.right", style: .primary) { advance() }
+                        .opacity(answered(q.id) ? 1 : 0.4)
+                        .disabled(!answered(q.id))
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.yellow.opacity(0.45), lineWidth: 1))
+        )
+        .onDisappear { if noteFocused { ctl?.setTyping(false) } }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if questions.count > 1 {
+            HStack(spacing: 5) {
+                ForEach(questions) { item in
+                    Capsule()
+                        .fill(item.id == step ? Palette.yellow : (answered(item.id) ? Palette.orange.opacity(0.8) : Color.white.opacity(0.15)))
+                        .frame(width: item.id == step ? 18 : 7, height: 5)
+                        .onTapGesture { if item.id < step || answered(item.id) { go(item.id) } }
+                }
+                Spacer()
+                Text("\(step + 1)/\(questions.count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text3)
+                    .monospacedDigit()
+            }
+        }
+    }
+
+    private func questionView(_ q: AskQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if !q.header.isEmpty {
+                    Text(q.header)
+                        .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(Palette.yellow))
+                }
+                Text(q.question)
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(q.question)
+            }
+            ForEach(q.options) { o in optionRow(q, o) }
+            noteField(q)
+        }
+    }
+
+    private func optionRow(_ q: AskQuestion, _ o: AskQuestion.Option) -> some View {
+        let selected = picks[q.id]?.contains(o.id) ?? false
+        return Button {
+            var set = picks[q.id] ?? []
+            if q.multiSelect { if selected { set.remove(o.id) } else { set.insert(o.id) } } else { set = [o.id] }
+            picks[q.id] = set
+            if !q.multiSelect {
+                notes[q.id] = nil
+                advance()
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: q.multiSelect ? (selected ? "checkmark.square.fill" : "square")
+                                                : (selected ? "largecircle.fill.circle" : "circle"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(selected ? Palette.orange : Palette.text3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(o.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                    if !o.description.isEmpty {
+                        Text(o.description)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Palette.text3)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 9).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(selected ? Palette.orange.opacity(0.16) : Color.white.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Free-text answer ("Other"), sent as the answer for this question (alongside picks for multi choice).
+    private func noteField(_ q: AskQuestion) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "square.and.pencil")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.text3)
+            TextField("", text: Binding(get: { notes[q.id] ?? "" }, set: { notes[q.id] = $0 }),
+                      prompt: Text(L("Başka bir şey yaz…", "Type something else…")).foregroundStyle(Palette.text3))
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.text)
+                .focused($noteFocused)
+                .onSubmit { if answered(q.id) { advance() } }
+                .onExitCommand { noteFocused = false }
+        }
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Color.white.opacity(0.05))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(noteFocused ? Palette.orange.opacity(0.6) : Color.clear, lineWidth: 1)))
+        .contentShape(Rectangle())
+        .onTapGesture { ctl?.setTyping(true); noteFocused = true }
+        .onChange(of: noteFocused) { _, on in ctl?.setTyping(on) }
+    }
+
+    private func go(_ target: Int) {
+        guard target >= 0, target < questions.count, target != step else { return }
+        noteFocused = false
+        forward = target > step
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { step = target }
+    }
+
+    /// Next unanswered question, or send once everything has an answer.
+    private func advance() {
+        guard answered(q.id) else { return }
+        if let next = questions.firstIndex(where: { $0.id > step && !answered($0.id) })
+            ?? questions.firstIndex(where: { !answered($0.id) }) {
+            go(next)
+        } else {
+            noteFocused = false
+            submit()
+        }
+    }
+
+    private func submit() {
+        var answers: [String: String] = [:]
+        for q in questions {
+            var parts = q.options.filter { picks[q.id]?.contains($0.id) ?? false }.map(\.label)
+            if !note(q.id).isEmpty { parts.append(note(q.id)) }
+            answers[q.question] = parts.joined(separator: ", ")
+        }
+        store.answer(permission.id, answers: answers)
+    }
+}
+
+// MARK: - New chat
+
+struct NewChatComposer: View {
+    @ObservedObject var store: SessionStore
+    @ObservedObject var ctl: NotchController
+    @State private var text = ""
+    @State private var dir = ""
+    @State private var status: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles").foregroundStyle(Palette.orange)
+                Text(L("Yeni sohbet", "New chat"))
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .fixedSize()
+                Spacer(minLength: 8)
+                Menu {
+                    ForEach(store.recentProjects, id: \.self) { p in
+                        Button(Self.pretty(p)) { dir = p }
+                    }
+                    Divider()
+                    Button(L("Klasör seç…", "Choose folder…")) { pickFolder() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "folder.fill")
+                        Text(Self.folderName(currentDir)).lineLimit(1).truncationMode(.middle)
+                    }
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.visible)
+                .frame(maxWidth: 230, alignment: .trailing)
+                .help(Self.pretty(currentDir))
+            }
+            if !ctl.attachments.isEmpty {
+                AttachmentStrip(ctl: ctl)
+            }
+            HStack(spacing: 8) {
+                AttachButton(ctl: ctl) { focused = true }
+                TextField("", text: $text, prompt: Text(L("Claude'a ne yaptıralım?", "What should Claude do?")).foregroundStyle(Palette.text3))
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.text)
+                    .focused($focused)
+                    .onSubmit(start)
+                    .onExitCommand { ctl.setComposing(false) }
+                Button(action: start) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11, weight: .heavy))
+                        .foregroundStyle(.black)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Palette.orange))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 5)
+            .background(Capsule().fill(Color.white.opacity(0.07))
+                .overlay(Capsule().stroke(focused ? Palette.orange.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1)))
+            if let status {
+                Text(status).font(.system(size: 10.5)).foregroundStyle(Palette.text3)
+            } else {
+                Text(L("Yeni bir \(store.preferredTerminal == TerminalBridge.iterm ? "iTerm" : "Terminal") penceresinde açılır, ilerleme burada görünür. Görsel için ⌘V, sürükle-bırak ya da 📎.", "Opens in a new \(store.preferredTerminal == TerminalBridge.iterm ? "iTerm" : "Terminal") window; progress shows up here. For images use ⌘V, drag and drop or 📎."))
+                    .font(.system(size: 10)).foregroundStyle(Palette.text3)
+            }
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.orange.opacity(0.08)))
+        .onAppear {
+            dir = store.recentProjects.first ?? ""
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true }
+        }
+    }
+
+    private var currentDir: String { dir.isEmpty ? (store.recentProjects.first ?? "~") : dir }
+
+    static func folderName(_ path: String) -> String {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        return name.isEmpty || path == FileManager.default.homeDirectoryForCurrentUser.path ? "~" : name
+    }
+
+    static func pretty(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+    }
+
+    private func pickFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = L("Seç", "Choose")
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url { dir = url.path }
+    }
+
+    private func start() {
+        let target = dir.isEmpty ? (store.recentProjects.first ?? FileManager.default.homeDirectoryForCurrentUser.path) : dir
+        status = L("Başlatılıyor…", "Starting…")
+        store.startChat(prompt: ImageAttachments.compose(text, ctl.attachments), dir: target) { ok in
+            if ok {
+                text = ""
+                status = nil
+                ctl.setComposing(false)
+            } else {
+                status = L("Açılamadı — Sistem Ayarları › Gizlilik › Otomasyon'da Terminal iznini kontrol et.", "Couldn't open — check the Terminal permission in System Settings › Privacy › Automation.")
+            }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let emberbitStartCompose = Notification.Name("emberbitStartCompose")
+}
+
+// MARK: - Image attachments
+
+struct AttachButton: View {
+    @ObservedObject var ctl: NotchController
+    var after: () -> Void = {}
+    var body: some View {
+        Button {
+            ctl.setTyping(true)
+            ctl.addAttachments(ImageAttachments.pickFiles())
+            after()
+        } label: {
+            Image(systemName: "paperclip")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ctl.attachments.isEmpty ? Palette.text3 : Palette.orange)
+        }
+        .buttonStyle(.plain)
+        .help(L("Görsel ekle (⌘V ile yapıştır ya da sürükle-bırak)", "Add image (paste with ⌘V or drag and drop)"))
+    }
+}
+
+struct AttachmentStrip: View {
+    @ObservedObject var ctl: NotchController
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(ctl.attachments, id: \.self) { url in
+                ZStack(alignment: .topTrailing) {
+                    Group {
+                        if let img = NSImage(contentsOf: url) {
+                            Image(nsImage: img).resizable().scaledToFill()
+                        } else {
+                            Image(systemName: "photo").foregroundStyle(Palette.text3)
+                        }
+                    }
+                    .frame(width: 38, height: 38)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.white.opacity(0.15), lineWidth: 1))
+                    Button { ctl.removeAttachment(url) } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 7, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 14, height: 14)
+                            .background(Circle().fill(Color.black.opacity(0.75)))
+                    }
+                    .buttonStyle(.plain)
+                    .offset(x: 4, y: -4)
+                }
+                .transition(.scale.combined(with: .opacity))
+            }
+            Text(L("\(ctl.attachments.count) görsel", L10n.count(ctl.attachments.count, "image")))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.text3)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Lets image files (Finder, browsers, screenshots) be dropped anywhere on the open island.
+struct ImageDropModifier: ViewModifier {
+    @ObservedObject var ctl: NotchController
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Palette.orange, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .overlay(Label(L("Görseli bırak", "Drop image"), systemImage: "photo.badge.plus")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(Palette.orange))
+                        .allowsHitTesting(false)
+                }
+            }
+            .onDrop(of: [.fileURL, .image], isTargeted: $targeted) { providers in
+                for p in providers {
+                    if p.canLoadObject(ofClass: URL.self) {
+                        _ = p.loadObject(ofClass: URL.self) { url, _ in
+                            guard let url, ImageAttachments.isImageFile(url) else { return }
+                            let saved = ImageAttachments.save(fileURLs: [url])
+                            DispatchQueue.main.async { MainActor.assumeIsolated { ctl.attachFromDrop(saved) } }
+                        }
+                    } else if p.canLoadObject(ofClass: NSImage.self) {
+                        _ = p.loadObject(ofClass: NSImage.self) { img, _ in
+                            guard let img = img as? NSImage, let url = ImageAttachments.save(image: img) else { return }
+                            DispatchQueue.main.async { MainActor.assumeIsolated { ctl.attachFromDrop([url]) } }
+                        }
+                    }
+                }
+                return true
+            }
+    }
+}

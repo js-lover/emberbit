@@ -1,9 +1,9 @@
-# Perchy (eski adı Clawd Notch) — Yol haritası (önem × etki sırası)
+# Emberbit (eski adı Clawd Notch) — Yol haritası (önem × etki sırası)
 
 ## Parça 1 — Güvenilirlik + en çok kullanılan özellikler
 - [x] 1. Esc ile kesilen görevi algıla (transcript izleme) — oturum "çalışıyor"da takılı kalmasın
 - [x] 2. Akıllı onay yönlendirme — terminal öndeyse izin terminalde sorulsun, değilse çentikte
-- [x] 3. Debug uç noktası (`/state`) yalnızca `PERCHY_DEBUG=1` ile açık
+- [x] 3. Debug uç noktası (`/state`) yalnızca `EMBERBIT_DEBUG=1` ile açık
 - [x] 4. İzin kartında diff önizleme (Edit / MultiEdit / Write)
 - [x] 5. Bitince özet — Claude'un son mesajı çentikte
 
@@ -49,7 +49,7 @@
 
 ## Parça 8 — Yayın hazırlığı
 ### A. Karar (sen)
-- [x] 33. Yeni isim: **Perchy** (alan adı kontrolü kullanıcıda)
+- [x] 33. Yeni isim: **Emberbit** (alan adı kontrolü kullanıcıda)
 - [x] 34. Model: açık kaynak (MIT)
 - [x] 35. Apple Developer Program: zaten üye
 ### B. Test (sen, 3-7 gün günlük kullanım)
@@ -63,7 +63,7 @@
 - [x] 42. Gizlilik/güvenlik metni: Keychain okuma, ağ istekleri (yalnızca api.anthropic.com, ntfy, güncelleme), otomatik onay uyarısı, resmî olmayan endpoint notu
 ### D. İmza ve paketleme
 - [ ] 43. Developer ID Application sertifikası oluştur, keychain'e kur
-- [ ] 44. notarytool profili: xcrun notarytool store-credentials perchy
+- [ ] 44. notarytool profili: xcrun notarytool store-credentials emberbit
 - [ ] 45. Sparkle anahtarı (generate_keys), SUPublicEDKey + SUFeedURL (GitHub Pages) doldur
 - [ ] 46. release.sh ile imzalı + notarize DMG + appcast.xml üret; temiz bir Mac/kullanıcıda kurulum testi (Gatekeeper uyarısı yok mu?)
 ### E. Yayın

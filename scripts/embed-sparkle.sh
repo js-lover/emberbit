@@ -3,7 +3,7 @@
 # inside-out, as Sparkle's docs describe for non-sandboxed apps. Run BEFORE signing the app itself.
 #
 #   scripts/embed-sparkle.sh <App.app> <signing identity or -> [extra codesign flags…]
-#   e.g. scripts/embed-sparkle.sh dist/Perchy.app "Developer ID Application: …" --options runtime --timestamp
+#   e.g. scripts/embed-sparkle.sh dist/Emberbit.app "Developer ID Application: …" --options runtime --timestamp
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

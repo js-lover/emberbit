@@ -1,23 +1,23 @@
-# Perchy
+# Emberbit
 
-<img src="Resources/AppIcon-1024.png" width="128" alt="Perchy uygulama simgesi">
+<img src="Resources/AppIcon-1024.png" width="128" alt="Emberbit uygulama simgesi">
 
 **MacBook çentiğinde yaşayan, Claude Code'un ne yaptığını gösteren piksel bir kuş. Pencere değiştirmeden onay ver, soruları cevapla, yanıt yaz.**
 
 English: [README.md](README.md)
 
 <!-- TODO: docs/images/hero.png eklenecek (genişletilmiş adanın ekran görüntüsü) -->
-![Perchy çentikte](docs/images/hero.png)
+![Emberbit çentikte](docs/images/hero.png)
 
 Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur; çentiksiz Mac'lerde menü çubuğunun ortasında. Claude Code oturumlarını hook'lar üzerinden canlı izler. Her şey yerelde çalışır: hesap yok, telemetri yok.
 
 ## Özellikler
 
 ### Canlı ilerleme
-- **Kompakt ada:** solda animasyonlu Perchy + plan ilerlemesi (`2/5`) ya da süre; sağda Claude Code tarzı dönen ✢ ve değişen fiiller. Onay / bekleme / bitti durumlarında kısa etiket.
+- **Kompakt ada:** solda animasyonlu Emberbit + plan ilerlemesi (`2/5`) ya da süre; sağda Claude Code tarzı dönen ✢ ve değişen fiiller. Onay / bekleme / bitti durumlarında kısa etiket.
 - **Genişletilmiş ada** (üzerine gel ya da ⌥⌘C): proje, ne yaptığı, süre, adım sayısı, bağlam doluluğu, plan (TodoWrite / TaskCreate), son adımlar ve Claude'un son cevabını markdown olarak gösteren **Son yanıt** kartı (kısa geçmişle).
 - **Bitince:** son mesajdan özet + kutlama.
-- **Alt ajanlar:** çalışırken maskotun altında mini Perchy'ler.
+- **Alt ajanlar:** çalışırken maskotun altında mini Emberbit'ler.
 - Esc ile kesilen görevi algılar; alt ajan patlamalarında başlık titremez.
 
 ### Çentikten onay ve cevap
@@ -50,7 +50,7 @@ Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur
 Diğerleri (Claude Desktop, VS Code…) uygulama olarak öne getirilir.
 
 ### Diğer ajanlar
-- **Codex CLI** ve **Gemini CLI**: Ayarlar → Diğer ajanlar (`~/.codex/hooks.json`, `~/.gemini/settings.json`; ilk yazmadan önce `.perchy.bak` yedeği).
+- **Codex CLI** ve **Gemini CLI**: Ayarlar → Diğer ajanlar (`~/.codex/hooks.json`, `~/.gemini/settings.json`; ilk yazmadan önce `.emberbit.bak` yedeği).
 - Codex'te kurulumdan sonra Codex içinde `/hooks` ile onayla. Gemini yalnızca durum gösterir.
 
 ### Plan limitleri (isteğe bağlı)
@@ -59,7 +59,7 @@ Diğerleri (Claude Desktop, VS Code…) uygulama olarak öne getirilir.
 
 ### Telefona bildirim (ntfy)
 - İzin istekleri, sorular ve biten görevler [ntfy](https://ntfy.sh) (ntfy.sh ya da kendi sunucun) üzerinden telefona.
-- Tahmin edilemez bir konu (`perchy-…`) üretilir; ntfy uygulamasında abone ol ve gizli tut.
+- Tahmin edilemez bir konu (`emberbit-…`) üretilir; ntfy uygulamasında abone ol ve gizli tut.
 - Varsayılan olarak yalnızca uzaktayken (ekran kilitli/uykuda ya da 1/3/5/10 dk hareketsiz). "Komut detayını gönderme" ile yalnızca proje ve araç adı gider.
 
 ### Otomatik onay ("YOLO listesi")
@@ -78,7 +78,7 @@ Diğerleri (Claude Desktop, VS Code…) uygulama olarak öne getirilir.
 - Bugünün ve son 7 günün token kullanımı, API liste fiyatıyla **tahmini** maliyet (abonelikte token başına ödeme yok). Veriler yalnızca bu Mac'te.
 
 ### Dil ve güncellemeler
-- İngilizce / Türkçe arayüz: Ayarlar'ın en üstünden ya da `defaults write io.github.js-lover.perchy appLanguage tr`.
+- İngilizce / Türkçe arayüz: Ayarlar'ın en üstünden ya da `defaults write io.github.js-lover.emberbit appLanguage tr`.
 - **Sparkle 2** ile otomatik güncelleme (EdDSA imzalı); `Info.plist`'te `SUFeedURL` / `SUPublicEDKey` boşken tamamen kapalı.
 
 ## Kurulum
@@ -86,23 +86,23 @@ Diğerleri (Claude Desktop, VS Code…) uygulama olarak öne getirilir.
 **macOS 14 (Sonoma) veya üstü** gerekir.
 
 ```bash
-brew install --cask js-lover/tap/perchy
+brew install --cask js-lover/tap/emberbit
 ```
 
-Ya da [GitHub Releases](https://github.com/js-lover/perchy/releases)'tan `Perchy-<sürüm>.dmg` indir (universal, imzalı, notarize). Kaynaktan:
+Ya da [GitHub Releases](https://github.com/js-lover/emberbit/releases)'tan `Emberbit-<sürüm>.dmg` indir (universal, imzalı, notarize). Kaynaktan:
 
 ```bash
-git clone https://github.com/js-lover/perchy.git && cd perchy
+git clone https://github.com/js-lover/emberbit.git && cd emberbit
 scripts/build.sh --install     # derler, /Applications'a kopyalar ve açar
 ```
 
 ## İlk açılış
 
-1. Perchy, `~/.claude/settings.json` içine hook eklemeden önce izin ister. Mevcut ayarlar ve sıraları korunur; dosya önce `settings.json.perchy.bak` olarak yedeklenir. Yalnızca `/perchy/` içeren girdilere dokunulur.
+1. Emberbit, `~/.claude/settings.json` içine hook eklemeden önce izin ister. Mevcut ayarlar ve sıraları korunur; dosya önce `settings.json.emberbit.bak` olarak yedeklenir. Yalnızca `/emberbit/` içeren girdilere dokunulur.
 2. Hook'lar kurulduktan **sonra** açılan Claude Code oturumları görünür. Uygulama güncellenince kendi hook'larını otomatik yeniler.
 3. macOS gerektiğinde şu izinleri ister: **Otomasyon** (Terminal, iTerm2, Ghostty: sekme odağı ve hızlı cevap), **Bildirimler**, **Erişilebilirlik** (isteğe bağlı, menü öğelerini ölçmek için).
 
-Menüden **Demo göster** (⌘D) gerçek oturum olmadan adayı gösterir. Komut satırı: `Perchy --install-hooks`, `--uninstall-hooks`.
+Menüden **Demo göster** (⌘D) gerçek oturum olmadan adayı gösterir. Komut satırı: `Emberbit --install-hooks`, `--uninstall-hooks`.
 
 ## Kısayollar
 
@@ -121,7 +121,7 @@ Uygulama içinde: ⌘, Ayarlar, ⌘I İstatistikler.
 
 İzinler (çentikten onay, terminal öndeyse terminalde sor, sekmeye geçince kartı terminale taşı), görünüm (ekran, menüleri kapatma, boştayken hover, fiil dili), ses ve bildirim, plan limitleri, ntfy, otomatik onay, diğer ajanlar, kısayollar, sistem (dil, girişte başlat, hook kur/kaldır, güncellemeler).
 
-Geliştirme için ortam değişkenleri: `PERCHY_DEBUG=1`, `PERCHY_SETTINGS_PATH`, `PERCHY_STATS_PATH`.
+Geliştirme için ortam değişkenleri: `EMBERBIT_DEBUG=1`, `EMBERBIT_SETTINGS_PATH`, `EMBERBIT_STATS_PATH`.
 
 ## Nasıl çalışır
 
@@ -133,26 +133,26 @@ Her şey Mac'inde çalışır; varsayılan olarak **hiçbir ağ isteği yapılma
 
 ## Kaldırma
 
-1. Menü çubuğu simgesi → **Hook'ları kaldır** (yalnızca Perchy girdileri silinir). Codex/Gemini hook'larını Ayarlar → Diğer ajanlar'dan kaldır.
-2. Perchy'den çık ve `/Applications/Perchy.app`'i sil (Homebrew: `brew uninstall --cask perchy`).
-3. İsteğe bağlı: `~/Library/Application Support/Perchy`, `~/Library/Caches/Perchy` ve `.perchy.bak` yedekleri (gerekirse bunlardan geri yükleyebilirsin).
+1. Menü çubuğu simgesi → **Hook'ları kaldır** (yalnızca Emberbit girdileri silinir). Codex/Gemini hook'larını Ayarlar → Diğer ajanlar'dan kaldır.
+2. Emberbit'den çık ve `/Applications/Emberbit.app`'i sil (Homebrew: `brew uninstall --cask emberbit`).
+3. İsteğe bağlı: `~/Library/Application Support/Emberbit`, `~/Library/Caches/Emberbit` ve `.emberbit.bak` yedekleri (gerekirse bunlardan geri yükleyebilirsin).
 
 ## Geliştirme
 
 ```bash
 swift build
 swift test
-$(swift build --show-bin-path)/Perchy --snapshot /tmp/snaps      # tüm ada durumlarını PNG'ye çiz
-$(swift build --show-bin-path)/Perchy --icon /tmp/icon           # uygulama simgesi
-$(swift build --show-bin-path)/Perchy --mascot-sheet /tmp/sheet  # maskot ruh halleri
-PERCHY_DEBUG=1 $(swift build --show-bin-path)/Perchy     # GET /perchy/state, POST /perchy/debug-resolve/<allow|deny|answer>
+$(swift build --show-bin-path)/Emberbit --snapshot /tmp/snaps      # tüm ada durumlarını PNG'ye çiz
+$(swift build --show-bin-path)/Emberbit --icon /tmp/icon           # uygulama simgesi
+$(swift build --show-bin-path)/Emberbit --mascot-sheet /tmp/sheet  # maskot ruh halleri
+EMBERBIT_DEBUG=1 $(swift build --show-bin-path)/Emberbit     # GET /emberbit/state, POST /emberbit/debug-resolve/<allow|deny|answer>
 ```
 
 Sürüm çıkarma: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Proje yapısı
 
-| Dosya (`Sources/Perchy/`) | Görev |
+| Dosya (`Sources/Emberbit/`) | Görev |
 |---|---|
 | `main.swift` | Uygulama, menü, komut satırı |
 | `HookServer` | Loopback HTTP sunucusu |
@@ -160,7 +160,7 @@ Sürüm çıkarma: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 | `TranscriptReader`, `SubagentTracker` | Artımlı transcript okuma, alt ajanlar |
 | `NotchController`, `MenuBarScanner`, `SystemState` | Panel, ekran, hover, menü boşluğu, kilit/uyku |
 | `IslandView`, `RecentChatView`, `ClaudeSpinner` | SwiftUI ada, son yanıt, fiiller |
-| `Mascot`, `PerchyArt` | Piksel Perchy, simge ve maskot sayfaları |
+| `Mascot`, `EmberbitArt` | Piksel Emberbit, simge ve maskot sayfaları |
 | `TerminalBridge`, `TerminalBackends` | Terminale göre sekme odağı, hızlı cevap, öndeki sekme |
 | `HotKeyBindings` | Global kısayollar, kaydedici |
 | `HookInstaller`, `OrderedJSON` | Sıra koruyan settings.json düzenleme |
@@ -188,7 +188,7 @@ Sürüm çıkarma: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Feragat
 
-Perchy bağımsız bir projedir; Anthropic, OpenAI veya Google ile bağlantılı değildir ve onlar tarafından desteklenmez. Claude, Anthropic PBC'nin ticari markasıdır.
+Emberbit bağımsız bir projedir; Anthropic, OpenAI veya Google ile bağlantılı değildir ve onlar tarafından desteklenmez. Claude, Anthropic PBC'nin ticari markasıdır.
 
 ## Lisans
 

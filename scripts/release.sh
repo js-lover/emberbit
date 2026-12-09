@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds a universal Perchy.app and packages it as a DMG.
+# Builds a universal Emberbit.app and packages it as a DMG.
 #
 # With a "Developer ID Application" certificate in the keychain and a notarytool profile,
 # the DMG is signed (hardened runtime), notarized and stapled, ready to share.
@@ -7,7 +7,7 @@
 #
 # Environment:
 #   DEVELOPER_ID     Signing identity, e.g. "Developer ID Application: Ad Soyad (TEAMID)". Auto-detected if unset.
-#   NOTARY_PROFILE   Keychain profile created with `xcrun notarytool store-credentials`. Default: perchy
+#   NOTARY_PROFILE   Keychain profile created with `xcrun notarytool store-credentials`. Default: emberbit
 #   VERSION          Overrides CFBundleShortVersionString (e.g. 1.1.0)
 #   APPCAST_DIR      Optional. If set, the DMG is copied there and Sparkle's generate_appcast updates
 #                    appcast.xml in that folder (signs with the EdDSA key from your login Keychain).
@@ -21,21 +21,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NOTARY_PROFILE="${NOTARY_PROFILE:-perchy}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-emberbit}"
 OUT="dist"
-APP="$OUT/Perchy.app"
-ENT="Resources/Perchy.entitlements"
+APP="$OUT/Emberbit.app"
+ENT="Resources/Emberbit.entitlements"
 
 step() { printf "\n\033[1;33m▸ %s\033[0m\n" "$*"; }
 
 step "Universal build (arm64 + x86_64)"
 swift build -c release --arch arm64 --arch x86_64
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Perchy"
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Emberbit"
 lipo -info "$BIN"
 
 step "App bundle"
 rm -rf "$OUT" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Perchy"
+cp "$BIN" "$APP/Contents/MacOS/Emberbit"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 if [[ -n "${VERSION:-}" ]]; then
@@ -43,7 +43,7 @@ if [[ -n "${VERSION:-}" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d%H%M)" "$APP/Contents/Info.plist"
 fi
 VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
-DMG="$OUT/Perchy-$VER.dmg"
+DMG="$OUT/Emberbit-$VER.dmg"
 
 if [[ -z "${DEVELOPER_ID:-}" ]]; then
   DEVELOPER_ID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
@@ -66,7 +66,7 @@ step "DMG"
 STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Perchy" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+hdiutil create -volname "Emberbit" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGE"
 
 if [[ "$MODE" == release ]]; then
