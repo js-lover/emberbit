@@ -11,3 +11,4 @@ DerivedData/
 ed25519*
 .release/
 *.key
+.claude/
