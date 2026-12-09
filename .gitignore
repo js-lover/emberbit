@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+build/
+dist/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+.DS_Store
+# Sparkle private keys must never be committed
+*.pem
+ed25519*
+.release/
+*.key

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Perchy</string>
+	<key>CFBundleExecutable</key>
+	<string>Perchy</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.js-lover.perchy</string>
+	<key>CFBundleName</key>
+	<string>Perchy</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Perchy, Claude'un çalıştığı terminal sekmesini öne getirmek ve çentikten yazdığın yanıtı o sekmeye göndermek için Terminal / iTerm'i kontrol eder. / Perchy controls Terminal / iTerm to bring the tab where Claude is running to the front and to send the reply you type in the notch to that tab.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Barış Aydın · MIT License</string>
+	<key>SUFeedURL</key>
+	<string>https://js-lover.github.io/perchy/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string></string>
+</dict>
+</plist>

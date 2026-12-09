@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to Perchy are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+<!-- scripts/publish.sh uses the "## [x.y.z]" section as GitHub release notes and Sparkle update notes. Keep each bullet on one line. -->
+
+## [1.0.0] - Unreleased
+
+First public release.
+
+### Island
+- Compact island in the notch (or the menu-bar centre on Macs without a notch) with an animated pixel-art Perchy, plan progress or elapsed time, and a Claude Code style spinner with changing verbs (English or Turkish).
+- Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate) and recent steps.
+- Last reply card that renders Claude's latest answer as Markdown, with a short chat history.
+- Summary of Claude's last message and a small celebration when a task finishes.
+- Mini Perchys for running subagents; no title flicker during subagent bursts.
+- Detects tasks interrupted with Esc so sessions don't get stuck as running.
+- Multi-display support: notched screen, follow the mouse, or active screen; keeps clear of menus and status icons.
+
+### Approvals and replies
+- Permission cards with Allow / Always allow / Deny / Terminal and a red/green diff preview for Edit, MultiEdit and Write.
+- AskUserQuestion options answered directly from the notch.
+- Smart routing: asks in the terminal when you are looking at that session's tab, and hands a waiting card over to the terminal when you switch to it.
+- Quick reply from the notch to the right terminal tab, including queued messages while Claude works.
+- Image attachments by paste, drag and drop or the paperclip button, passed to Claude as file paths.
+- New chat composer that starts claude in a new Terminal or iTerm2 window in the chosen project folder.
+- Session tabs with ⌥⌘] / ⌥⌘[ and Go to terminal with ⌥⌘T.
+
+### Terminals and agents
+- Tab focus, quick reply and front-tab detection for Terminal.app, iTerm2, tmux, kitty, WezTerm and Ghostty 1.3+; Warp and other apps are brought to the front.
+- Codex CLI hooks (status and approvals from the notch) and Gemini CLI hooks (status), installed from Settings with backups.
+
+### Settings and quiet
+- Settings window: permissions, appearance, sounds, notification mode, launch at login, hook install and removal.
+- macOS notification fallback when the island isn't visible, or always.
+- Smart suppress when the session's tab is already in front, silence while the screen is locked, and quiet hours.
+- Rebindable global shortcuts with a recorder and conflict warning.
+- Lower CPU use: animations and cursor polling pause while the screen is locked or asleep.
+- English and Turkish UI with a System / English / Türkçe picker.
+
+### Remote and information
+- Opt-in plan limits: 5-hour and 7-day usage with reset times (unofficial endpoint, token read from the Keychain on demand and never stored).
+- Opt-in phone push via ntfy (ntfy.sh or self-hosted) for permissions, questions and finished tasks, by default only while you are away.
+- Stats window: daily tasks, working time, approvals and denials, top tools and projects.
+- Token usage for today and the last 7 days with an estimated cost at API list prices.
+- Incremental transcript reading and hook curl timeouts so hooks never slow Claude Code down.
+
+### Auto-approve
+- Opt-in auto-approve list with Claude Code style rules and presets (read-only tools, git read, listing).
+- Bash rules never match chained or redirected commands; questions and plan approval are never auto-approved.
+
+### Distribution and security
+- Loopback-only hook server that rejects browser-originated requests; debug routes only with PERCHY_DEBUG=1.
+- Order-preserving edits to ~/.claude/settings.json with a backup; hooks refresh themselves after updates.
+- Sparkle 2 automatic updates (EdDSA signed), inert until configured.
+- Universal, signed and notarized DMG; Homebrew cask.
+- Automatic migration from the pre-release name Clawd Notch.
+- Privacy and security documentation, MIT license.
+
+[1.0.0]: https://github.com/js-lover/perchy/releases/tag/v1.0.0

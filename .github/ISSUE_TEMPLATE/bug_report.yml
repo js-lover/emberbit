@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Perchy doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please search existing issues first.
+        **Security issues:** don't file them here; see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start `claude` in iTerm2
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Perchy version
+      description: Menu-bar icon → About Perchy
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: "macOS 15.2, MacBook Pro M3 (notch) / Mac mini + external display"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install Perchy?
+      options:
+        - Homebrew
+        - DMG from GitHub Releases
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      multiple: true
+      options:
+        - Claude Code
+        - Codex CLI
+        - Gemini CLI
+  - type: dropdown
+    id: terminal
+    attributes:
+      label: Terminal
+      multiple: true
+      options:
+        - Terminal.app
+        - iTerm2
+        - tmux
+        - kitty
+        - WezTerm
+        - Ghostty
+        - Warp
+        - Other / IDE
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs, anything else
+      description: Screenshots of the island help a lot. Please remove any private paths or prompt text.
