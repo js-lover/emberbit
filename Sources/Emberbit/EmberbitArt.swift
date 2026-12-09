@@ -18,45 +18,66 @@ enum EmberbitArt {
         let k = s / 1024
         let tile = CGRect(x: 100 * k, y: 100 * k, width: 824 * k, height: 824 * k)
         let shape = Path(roundedRect: tile, cornerRadius: 185 * k, style: .continuous)
+        func hex(_ v: UInt32, _ a: Double = 1) -> Color {
+            Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255,
+                  blue: Double(v & 0xFF) / 255).opacity(a)
+        }
 
         // soft drop shadow
         var sh = ctx
-        sh.addFilter(.shadow(color: .black.opacity(0.35), radius: 14 * k, x: 0, y: 10 * k))
+        sh.addFilter(.shadow(color: .black.opacity(0.4), radius: 14 * k, x: 0, y: 10 * k))
         sh.fill(shape, with: .color(.black))
 
-        // twilight gradient
-        ctx.fill(shape, with: .linearGradient(
-            Gradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.95), Color(red: 0.20, green: 0.17, blue: 0.52)]),
-            startPoint: CGPoint(x: tile.midX, y: tile.minY), endPoint: CGPoint(x: tile.midX, y: tile.maxY)))
-        // top sheen
+        // charcoal -> warm black, lit from where the ember sits
+        let center = CGPoint(x: tile.midX, y: 600 * k)
         ctx.fill(shape, with: .radialGradient(
-            Gradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0)]),
-            center: CGPoint(x: tile.midX, y: tile.minY + 120 * k), startRadius: 0, endRadius: 520 * k))
+            Gradient(stops: [.init(color: hex(0x2E1C14), location: 0), .init(color: hex(0x16100D), location: 0.55),
+                             .init(color: hex(0x0A0807), location: 1)]),
+            center: center, startRadius: 0, endRadius: 560 * k))
+
+        // pixel size for the spirit, crisp integer pixels whenever possible
+        var p = 46 * k
+        if p >= 2 { p = p.rounded(.down) }
+        let ox = tile.midX - 9 * p            // body spans grid cols 4..<14, centered on col 9
+        let oy = 505 * k - 6.5 * p            // 13 rows (row 0 is effects space, so this sits optically centered)
+        let floorY = oy + 13 * p
 
         ctx.drawLayer { c in
             c.clip(to: shape)
-            // a few pixel stars
-            let star = Color(red: 1, green: 0.95, blue: 0.75)
-            for (x, y, r) in [(230.0, 250.0, 14.0), (790.0, 220.0, 18.0), (720.0, 370.0, 10.0), (300.0, 420.0, 9.0), (860.0, 520.0, 9.0)] {
-                let q = max(1, (r * k).rounded())
-                c.fill(Path(CGRect(x: (x * k).rounded(), y: (y * k).rounded(), width: q, height: q)), with: .color(star.opacity(0.9)))
+            // ember glow behind the spirit
+            c.fill(Path(tile), with: .radialGradient(
+                Gradient(stops: [.init(color: hex(0xFF7A2F, 0.55), location: 0), .init(color: hex(0xD93A1E, 0.2), location: 0.45),
+                                 .init(color: hex(0xD93A1E, 0), location: 1)]),
+                center: CGPoint(x: tile.midX, y: oy + 7 * p), startRadius: 0, endRadius: 420 * k))
+            // a hot bed of coals under it: an elliptical haze (radial gradient squashed vertically)
+            c.drawLayer { f in
+                f.translateBy(x: tile.midX, y: floorY)
+                f.scaleBy(x: 1, y: 0.16)
+                f.fill(Path(CGRect(x: -400 * k, y: -400 * k, width: 800 * k, height: 800 * k)), with: .radialGradient(
+                    Gradient(colors: [hex(0xFFC94A, 0.55), hex(0xFF7A2F, 0.22), hex(0xFF7A2F, 0)]),
+                    center: .zero, startRadius: 0, endRadius: 300 * k))
             }
-            // the notch / island Emberbit perches on
-            let bar = CGRect(x: 190 * k, y: 752 * k, width: 644 * k, height: 96 * k)
-            c.fill(Path(roundedRect: bar, cornerRadius: 48 * k, style: .continuous), with: .color(Color(white: 0.05)))
+            // embers rising off the flame, on the spirit's pixel grid (offsets in grid pixels from the body center)
+            let sparks: [(CGFloat, CGFloat, UInt32, Double, CGFloat)] = [
+                (2.8, -0.8, 0xFFF1C9, 0.95, 0.5), (-4.2, 0.8, 0xFFC94A, 0.9, 0.5), (5.6, -1.6, 0xFFC94A, 0.7, 0.5),
+                (-2.3, -1.8, 0xFF7A2F, 0.6, 0.5), (6.6, 3.2, 0xFF7A2F, 0.5, 0.5), (-6.4, 4.5, 0xFFC94A, 0.4, 0.5),
+            ]
+            for (gx, gy, col, a, sz) in sparks {
+                let q = max(1, (p * sz).rounded())
+                let x = (tile.midX + gx * p).rounded(), y = (oy + gy * p).rounded()
+                c.fill(Path(CGRect(x: x, y: y, width: q, height: q)), with: .color(hex(col, a)))
+            }
         }
 
-        // Emberbit, centered above the island, crisp integer pixels when possible
-        var p = 38 * k
-        if p >= 2 { p = p.rounded(.down) }
-        // resting bird occupies grid cols 2..<16, rows 1..<13
-        let birdW = 14 * p
-        let ox = (s - birdW) / 2 - 2 * p
-        let feetY = 752 * k                      // feet stand on the island's top edge
-        let oy = feetY - 13 * p
+        // the ember spirit itself, with a faint warm bloom
         var b = ctx
+        b.addFilter(.shadow(color: hex(0xFF7A2F, 0.6), radius: 30 * k))
         b.translateBy(x: p >= 2 ? ox.rounded() : ox, y: p >= 2 ? oy.rounded() : oy)
-        MascotRenderer.draw(&b, p: p, mood: .idle, frame: 6)
+        // frame 13: eyes centered, inner glow lit, no blink
+        MascotRenderer.draw(&b, p: p, mood: .idle, frame: 13)
+
+        // fine inner rim for a crisp edge
+        ctx.stroke(shape, with: .color(.white.opacity(0.07)), lineWidth: max(1, 3 * k))
     }
 
     static func iconPNG(size: Int) -> Data? {

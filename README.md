@@ -2,7 +2,7 @@
 
 <img src="Resources/AppIcon-1024.png" width="128" alt="Emberbit app icon">
 
-**A pixel-art bird that lives in your MacBook's notch and shows what Claude Code is doing, so you can approve, answer and reply without switching windows.**
+**A pixel-art ember spirit that lives in your MacBook's notch and shows what Claude Code is doing, so you can approve, answer and reply without switching windows.**
 
 Türkçe: [README.tr.md](README.tr.md)
 
@@ -14,7 +14,7 @@ Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a D
 ## Features
 
 ### Live progress
-- **Compact island:** an animated Emberbit on the left, with plan progress (`2/5`) or elapsed time. On the right, a Claude Code style spinning ✢ with changing verbs (*Pondering…, Levitating…*). Short labels appear for "needs approval", "waiting" and "done".
+- **Compact island:** an animated Emberbit on the left, with plan progress (`2/5`) or elapsed time. On the right, a flickering pixel ember with changing forge-themed verbs (*Kindling…, Tempering…*). Short labels appear for "needs approval", "waiting" and "done".
 - **Expanded island** (hover, or ⌥⌘C): project, current activity, elapsed time, step count, context-window gauge, the plan (TodoWrite / TaskCreate), recent steps, and a **Last reply** card that renders Claude's latest answer as Markdown, with short chat history.
 - **When a task finishes:** a summary from Claude's last message, plus a small celebration.
 - **Subagents:** mini Emberbits appear under the mascot while Task/Agent subagents run.
@@ -216,18 +216,19 @@ Release builds, signing, notarization and publishing are covered in [docs/DISTRI
 
 ## Mascot
 
-Emberbit is a chubby little pixel-art bird perched on the edge of the notch, drawn entirely in code with no image files. Its moods:
+Emberbit is a small pixel-art ember spirit: a living flame with a solid rounded base and two square eyes, drawn entirely in code with no image files. Its moods:
 
 | State | Animation |
 |---|---|
-| Idle | Breathes and looks around |
-| Sleeping | Floating `z z z` |
-| Thinking | Looks up, with `...` |
-| Working (edit / command) | Pecks away |
-| Reading | Scans a book |
-| Searching | Holds a magnifying glass |
-| Waiting for you | Hops and shows `!` |
-| Done | Celebrates with sparkles |
+| Idle | Flame tips flicker, the inner glow breathes, eyes glance around |
+| Sleeping | Burns down to a grey coal with pulsing cracks and a wisp of smoke |
+| Thinking | Sways slowly, looks up, sparks drift past |
+| Working (edit / command) | Burns tall and fast, eyes narrowed, sparks shooting up |
+| Reading | Eyes scan left to right, steady flame |
+| Searching | Sways side to side while a scout spark circles it |
+| Waiting for you | Flares hot blue and shows `!` |
+| Done | Flares up with embers popping outward, `^ ^` eyes |
+| Waving | A small flame tendril waves |
 
 ## Contributing
 

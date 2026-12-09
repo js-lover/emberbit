@@ -2,7 +2,7 @@
 
 <img src="Resources/AppIcon-1024.png" width="128" alt="Emberbit uygulama simgesi">
 
-**MacBook çentiğinde yaşayan, Claude Code'un ne yaptığını gösteren piksel bir kuş. Pencere değiştirmeden onay ver, soruları cevapla, yanıt yaz.**
+**MacBook çentiğinde yaşayan, Claude Code'un ne yaptığını gösteren piksel bir kor ruhu. Pencere değiştirmeden onay ver, soruları cevapla, yanıt yaz.**
 
 English: [README.md](README.md)
 
@@ -14,7 +14,7 @@ Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur
 ## Özellikler
 
 ### Canlı ilerleme
-- **Kompakt ada:** solda animasyonlu Emberbit + plan ilerlemesi (`2/5`) ya da süre; sağda Claude Code tarzı dönen ✢ ve değişen fiiller. Onay / bekleme / bitti durumlarında kısa etiket.
+- **Kompakt ada:** solda animasyonlu Emberbit + plan ilerlemesi (`2/5`) ya da süre; sağda titreşen piksel bir kıvılcım ve değişen ocak/demirci temalı fiiller (*Közleniyor…, Dövülüyor…*). Onay / bekleme / bitti durumlarında kısa etiket.
 - **Genişletilmiş ada** (üzerine gel ya da ⌥⌘C): proje, ne yaptığı, süre, adım sayısı, bağlam doluluğu, plan (TodoWrite / TaskCreate), son adımlar ve Claude'un son cevabını markdown olarak gösteren **Son yanıt** kartı (kısa geçmişle).
 - **Bitince:** son mesajdan özet + kutlama.
 - **Alt ajanlar:** çalışırken maskotun altında mini Emberbit'ler.
@@ -178,7 +178,7 @@ Sürüm çıkarma: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## Maskot
 
-Çentiğin kenarına tünemiş, tombul, piksel sanatı küçük bir kuş; tamamen kodla çizilir. Boştayken nefes alıp etrafına bakınır, uyurken "z" çıkarır, düşünürken "..." belirir, çalışırken gagalar, okurken kitap tarar, ararken büyüteç tutar, seni beklerken zıplayıp "!" gösterir, iş bitince ışıltılar içinde sevinir.
+Sağlam, yuvarlak tabanlı ve iki kare gözlü, yaşayan bir alev: piksel sanatı küçük bir kor ruhu; tamamen kodla çizilir. Boştayken alev uçları titrer ve iç ışığı nefes alır, uyurken çatlakları yavaşça parlayan gri bir köze dönüşüp hafifçe tüter, düşünürken yavaşça salınıp yukarı bakar, çalışırken uzun ve hızlı yanıp kıvılcım saçar, okurken gözleriyle satır tarar, ararken etrafında bir kıvılcım dolaşır, seni beklerken mavi-beyaz parlayıp "!" gösterir, iş bitince kıvılcımlar saçarak parlar.
 
 **Clawd Notch'tan geçiş:** ilk açılışta eski ayarlar, istatistikler ve hook'lar otomatik taşınır. "Girişte başlat" ve macOS izinleri yeniden verilmelidir.
 

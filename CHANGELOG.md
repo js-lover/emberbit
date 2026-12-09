@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 First public release.
 
 ### Island
-- Compact island in the notch (or the menu-bar centre on Macs without a notch) with an animated pixel-art Emberbit, plan progress or elapsed time, and a Claude Code style spinner with changing verbs (English or Turkish).
+- Compact island in the notch (or the menu-bar centre on Macs without a notch) with Emberbit, an animated pixel-art ember spirit, plan progress or elapsed time, and a flickering pixel-ember spinner with changing forge-themed verbs (English or Turkish).
 - Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate) and recent steps.
 - Last reply card that renders Claude's latest answer as Markdown, with a short chat history.
 - Summary of Claude's last message and a small celebration when a task finishes.

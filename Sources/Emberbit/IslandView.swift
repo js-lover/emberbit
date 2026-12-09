@@ -1,11 +1,13 @@
 import SwiftUI
 
 enum Palette {
-    static let orange = Color(red: 1.0, green: 0.604, blue: 0.235)      // #FF9A3C Emberbit tangerine
-    static let orangeLight = Color(red: 1.0, green: 0.741, blue: 0.478) // #FFBD7A
-    /// Emberbit's feathers: sunny body, soft highlight (see MascotRenderer).
-    static let sun = Color(red: 1.0, green: 0.835, blue: 0.31)          // #FFD54F
-    static let sunLight = Color(red: 1.0, green: 0.953, blue: 0.722)    // #FFF3B8
+    /// Ember accent, matched to the mascot's core (see MascotRenderer.ember).
+    static let orange = Color(red: 1.0, green: 0.478, blue: 0.184)      // #FF7A2F ember orange
+    static let orangeLight = Color(red: 1.0, green: 0.659, blue: 0.4)   // #FFA866
+    /// Ember glow ramp used by spinners and progress: deep red -> orange -> gold -> white-hot.
+    static let emberRed = Color(red: 0.851, green: 0.227, blue: 0.118)  // #D93A1E
+    static let gold = Color(red: 1.0, green: 0.788, blue: 0.29)         // #FFC94A hot gold
+    static let whiteHot = Color(red: 1.0, green: 0.945, blue: 0.788)    // #FFF1C9
     static let green = Color(red: 0.49, green: 0.85, blue: 0.56)
     static let yellow = Color(red: 1.0, green: 0.80, blue: 0.36)
     static let red = Color(red: 1.0, green: 0.45, blue: 0.42)
@@ -244,13 +246,16 @@ struct ProgressRing: View {
     let done: Int
     let total: Int
     var showLabel = true
+    private var progress: CGFloat { total == 0 ? 0 : CGFloat(done) / CGFloat(total) }
     var body: some View {
         ZStack {
             Circle().stroke(Color.white.opacity(0.15), lineWidth: 2.5)
             Circle()
-                .trim(from: 0, to: total == 0 ? 0 : CGFloat(done) / CGFloat(total))
-                .stroke(AngularGradient(colors: [Palette.orange, Palette.sun, Palette.orange], center: .center),
+                .trim(from: 0, to: progress)
+                .stroke(AngularGradient(colors: [Palette.emberRed, Palette.orange, Palette.gold, Palette.whiteHot],
+                                        center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.05, progress))),
                         style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .shadow(color: Palette.orange.opacity(0.55), radius: 2.5)
                 .rotationEffect(.degrees(-90))
                 .animation(.spring, value: done)
             if showLabel {
@@ -263,21 +268,24 @@ struct ProgressRing: View {
     }
 }
 
-/// Four orange pixels chasing each other around a square.
+/// An ember swirling around a 3x3 ring: white-hot head, trail cooling to gold, orange, deep red.
 struct PixelSpinner: View {
     @Environment(\.animationsPaused) private var paused
+    private static let trail: [Color] = [Palette.whiteHot, Palette.gold, Palette.orange,
+                                         Palette.emberRed.opacity(0.85), Palette.emberRed.opacity(0.4)]
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 10, paused: paused)) { tl in
             let f = Int(tl.date.timeIntervalSinceReferenceDate * 10) % 8
             let spots: [(Int, Int)] = [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)]
             Canvas { ctx, _ in
+                // a faint coal in the middle
+                ctx.fill(Path(CGRect(x: 5, y: 5, width: 4, height: 4)),
+                         with: .color(Palette.emberRed.opacity(f % 4 == 0 ? 0.35 : 0.22)))
                 for i in 0..<8 {
                     let age = (f - i + 8) % 8
-                    guard age < 4 else { continue }
+                    guard age < Self.trail.count else { continue }
                     let (x, y) = spots[i]
-                    // Head of the trail in Emberbit yellow, fading into tangerine.
-                    let c = age == 0 ? Palette.sun : Palette.orange.opacity(1 - Double(age) * 0.22)
-                    ctx.fill(Path(CGRect(x: CGFloat(x) * 5, y: CGFloat(y) * 5, width: 4, height: 4)), with: .color(c))
+                    ctx.fill(Path(CGRect(x: CGFloat(x) * 5, y: CGFloat(y) * 5, width: 4, height: 4)), with: .color(Self.trail[age]))
                 }
             }
             .frame(width: 14, height: 14)
@@ -698,7 +706,8 @@ struct TodoListView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.1))
                     Capsule()
-                        .fill(LinearGradient(colors: [Palette.orange, Palette.orangeLight], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [Palette.emberRed, Palette.orange, Palette.gold], startPoint: .leading, endPoint: .trailing))
+                        .shadow(color: Palette.orange.opacity(0.45), radius: 3)
                         .frame(width: max(6, g.size.width * CGFloat(done) / CGFloat(max(1, todos.count))))
                         .animation(.spring(response: 0.5), value: done)
                 }
