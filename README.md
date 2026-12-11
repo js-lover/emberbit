@@ -10,6 +10,10 @@ Türkçe: [README.tr.md](README.tr.md)
 
 Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a Dynamic Island. On Macs without a notch it sits at the top centre of the menu bar. It follows your Claude Code sessions live through Claude Code hooks. Everything runs locally, with no account and no telemetry.
 
+## Demo
+
+https://github.com/user-attachments/assets/4e1df807-9921-4e30-a779-c91396b772ae
+
 ## Features
 
 ### Live progress

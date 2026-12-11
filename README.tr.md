@@ -10,6 +10,10 @@ English: [README.md](README.md)
 
 Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur; çentiksiz Mac'lerde menü çubuğunun ortasında. Claude Code oturumlarını hook'lar üzerinden canlı izler. Her şey yerelde çalışır: hesap yok, telemetri yok.
 
+## Demo
+
+https://github.com/user-attachments/assets/4e1df807-9921-4e30-a779-c91396b772ae
+
 ## Özellikler
 
 ### Canlı ilerleme
