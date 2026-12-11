@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- scripts/publish.sh uses the "## [x.y.z]" section as GitHub release notes and Sparkle update notes. Keep each bullet on one line. -->
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-11
 
 First public release.
 

@@ -65,11 +65,11 @@
 - [x] 43. Developer ID Application sertifikası oluştur, keychain'e kur
 - [x] 44. notarytool profili: xcrun notarytool store-credentials emberbit
 - [x] 45. Sparkle anahtarı (generate_keys), SUPublicEDKey + SUFeedURL (GitHub Pages) doldur
-- [ ] 46. release.sh ile imzalı + notarize DMG + appcast.xml üret; temiz bir Mac/kullanıcıda kurulum testi (Gatekeeper uyarısı yok mu?)
+- [x] 46. release.sh ile imzalı + notarize DMG + appcast.xml üret; temiz bir Mac/kullanıcıda kurulum testi (Gatekeeper uyarısı yok mu?)
 ### E. Yayın
 - [x] 47. GitHub deposu: İngilizce README, ekran görüntüleri, demo GIF, kurulum adımları
-- [ ] 48. GitHub Release v1.0.0 (DMG) + GitHub Pages'te appcast.xml
-- [ ] 49. Homebrew tap (kendi deposu): brew install --cask <kullanıcı>/tap/<isim>
+- [x] 48. GitHub Release v1.0.0 (DMG) + GitHub Pages'te appcast.xml
+- [x] 49. Homebrew tap (kendi deposu): brew install --cask <kullanıcı>/tap/<isim>
 - [ ] 50. Sparkle güncellemesini uçtan uca dene (1.0.0 → 1.0.1)
 ### F. Duyuru ve sonrası
 - [ ] 51. Duyuru: r/ClaudeAI, X, Show HN; sonra Product Hunt

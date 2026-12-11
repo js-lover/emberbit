@@ -1,0 +1,59 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Emberbit</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Fri, 11 Dec 2026 04:18:17 +0300</pubDate>
+            <link>https://github.com/js-lover/emberbit</link>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+</ul><h4>Island</h4><ul>
+<li>Compact island in the notch (or the menu-bar centre on Macs without a notch) with Emberbit, an animated pixel-art ember spirit, plan progress or elapsed time, a flickering pixel-ember spinner with changing forge-themed verbs (English or Turkish), and colored multi-agent status dots when multiple sessions run at once.</li>
+<li>Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate), recent steps, and focus mode that hides secondary cards while a permission or question waits.</li>
+<li>Unified finished summary card that stays visible until your next prompt or dismiss, expands to full Markdown and short chat history, and includes a one-click copy button.</li>
+<li>Mini Emberbits for running subagents; no title flicker during subagent bursts.</li>
+<li>Detects tasks interrupted with Esc and can interrupt running terminal turns directly from the notch; automatically prunes closed Terminal/iTerm tabs and old demos.</li>
+<li>Multi-display support: notched screen, follow the mouse, or active screen; keeps clear of menus and status icons.</li>
+</ul><h4>Approvals and replies</h4><ul>
+<li>Permission cards with Allow / Always allow / Deny / Terminal and a red/green diff preview for Edit, MultiEdit and Write.</li>
+<li>AskUserQuestion options answered directly from the notch.</li>
+<li>Smart routing: asks in the terminal when you are looking at that session's tab, and hands a waiting card over to the terminal when you switch to it.</li>
+<li>Quick reply from the notch to the right terminal tab, including queued messages while Claude works.</li>
+<li>Image attachments by paste, drag and drop or the paperclip button, passed to Claude as file paths.</li>
+<li>New chat composer that starts Claude, Codex or Gemini CLI in a new Terminal or iTerm2 window in the chosen project folder.</li>
+<li>Horizontally scrollable session tabs with hover close (`×`), clear idle tabs, ⌥⌘] / ⌥⌘[ switching, and dynamic Open app button (⌥⌘T) for Terminal, iTerm, Ghostty, Antigravity and more.</li>
+</ul><h4>Terminals and agents</h4><ul>
+<li>Tab focus, quick reply and front-tab detection for Terminal.app, iTerm2, tmux, kitty, WezTerm and Ghostty 1.3+; Warp and other apps are brought to the front.</li>
+<li>Codex CLI hooks (status and approvals from the notch), Gemini CLI hooks (status), and Antigravity hooks (status and steps), installed from Settings with backups.</li>
+</ul><h4>Settings and quiet</h4><ul>
+<li>Settings window: permissions, appearance, sounds, notification mode, launch at login, hook install and removal.</li>
+<li>macOS notification fallback when the island isn't visible, or always.</li>
+<li>Smart suppress when the session's tab is already in front, quick mute / 1-hour snooze (DND) and quick menu in the island top bar, silence while the screen is locked, and quiet hours.</li>
+<li>Rebindable global shortcuts with a recorder and conflict warning.</li>
+<li>Lower CPU use: animations and cursor polling pause while the screen is locked or asleep.</li>
+<li>English and Turkish UI with a System / English / Türkçe picker.</li>
+</ul><h4>Remote and information</h4><ul>
+<li>Opt-in plan limits: 5-hour and 7-day usage with reset times (unofficial endpoint, token read from the Keychain on demand and never stored).</li>
+<li>Opt-in phone push via ntfy (ntfy.sh or self-hosted) for permissions, questions and finished tasks, by default only while you are away.</li>
+<li>Stats window: daily tasks, working time, approvals and denials, top tools and projects.</li>
+<li>Token usage for today and the last 7 days with an estimated cost at API list prices.</li>
+<li>Incremental transcript reading and hook curl timeouts so hooks never slow Claude Code down.</li>
+</ul><h4>Auto-approve</h4><ul>
+<li>Opt-in auto-approve list with Claude Code style rules and presets (read-only tools, git read, listing).</li>
+<li>Bash rules never match chained or redirected commands; questions and plan approval are never auto-approved.</li>
+</ul><h4>Distribution and security</h4><ul>
+<li>Loopback-only hook server that rejects browser-originated requests; debug routes only with EMBERBIT_DEBUG=1.</li>
+<li>Order-preserving edits to ~/.claude/settings.json with a backup; hooks refresh themselves after updates.</li>
+<li>Sparkle 2 automatic updates (EdDSA signed), inert until configured.</li>
+<li>Universal, signed and notarized DMG; Homebrew cask.</li>
+<li>Automatic migration from the pre-release name Clawd Notch.</li>
+<li>Privacy and security documentation, MIT license.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/js-lover/emberbit/releases/download/v1.0.0/Emberbit-1.0.0.dmg" length="4935620" type="application/octet-stream" sparkle:edSignature="fRa3i1wG/nfMNDF+DjzYK3USZaEBIEP89hGtqEXOPdItHu5OJfzAfW/1fVZPHcDEj952k4hT6YJMGMoLihPsBQ=="/>
+        </item>
+    </channel>
+</rss>

@@ -1,6 +1,6 @@
 cask "emberbit" do
   version "1.0.0"
-  sha256 "REPLACED_BY_PUBLISH_SH"
+  sha256 "3ad536af9c86986a456a303f146e08dd639dea84277ce8590a3eab3e44457a36"
 
   url "https://github.com/js-lover/emberbit/releases/download/v#{version}/Emberbit-#{version}.dmg"
   name "Emberbit"
