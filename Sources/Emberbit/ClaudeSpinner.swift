@@ -39,7 +39,7 @@ struct ClaudeSpinnerText: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: paused)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 18, paused: paused)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             let verbs = Self.fitting(language == "tr" ? Self.verbsTR : Self.verbsEN, fontSize: fontSize, maxWidth: maxWidth)
             let slot = Int(t / 3.6)
@@ -109,7 +109,9 @@ struct EmberSpark: View {
             let o = ((sz.width - cell * 5) / 2).rounded()
             let heat: [Color] = [Palette.whiteHot, Palette.gold, Palette.orange, Palette.emberRed]
             let n = Self.sequence.count
-            let pix = tick % (n * 2) == n + 7 ? Self.pop : Self.frames[Self.sequence[tick % n]]
+            let m = n * 2
+            let t = ((tick % m) + m) % m
+            let pix = t == n + 7 ? Self.pop : Self.frames[Self.sequence[t % n]]
             for (x, y, h) in pix {
                 ctx.fill(Path(CGRect(x: o + CGFloat(x) * cell, y: o + CGFloat(y) * cell, width: cell, height: cell)),
                          with: .color(heat[h]))

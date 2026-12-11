@@ -6,7 +6,6 @@
 
 English: [README.md](README.md)
 
-<!-- TODO: docs/images/hero.png eklenecek (genişletilmiş adanın ekran görüntüsü) -->
 ![Emberbit çentikte](docs/images/hero.png)
 
 Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur; çentiksiz Mac'lerde menü çubuğunun ortasında. Claude Code oturumlarını hook'lar üzerinden canlı izler. Her şey yerelde çalışır: hesap yok, telemetri yok.
@@ -14,11 +13,11 @@ Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur
 ## Özellikler
 
 ### Canlı ilerleme
-- **Kompakt ada:** solda animasyonlu Emberbit + plan ilerlemesi (`2/5`) ya da süre; sağda titreşen piksel bir kıvılcım ve değişen ocak/demirci temalı fiiller (*Közleniyor…, Dövülüyor…*). Onay / bekleme / bitti durumlarında kısa etiket.
-- **Genişletilmiş ada** (üzerine gel ya da ⌥⌘C): proje, ne yaptığı, süre, adım sayısı, bağlam doluluğu, plan (TodoWrite / TaskCreate), son adımlar ve Claude'un son cevabını markdown olarak gösteren **Son yanıt** kartı (kısa geçmişle).
-- **Bitince:** son mesajdan özet + kutlama.
+- **Kompakt ada:** solda animasyonlu Emberbit + plan ilerlemesi (`2/5`) ya da süre; sağda titreşen piksel kıvılcım, ocak/demirci temalı fiiller (*Közleniyor…, Dövülüyor…*) ve birden fazla ajan çalışırken renkli mikro nabız noktaları. Onay / bekleme / bitti durumlarında kısa etiket.
+- **Genişletilmiş ada** (üzerine gel ya da ⌥⌘C): proje, ne yaptığı, süre, adım sayısı, bağlam doluluğu, plan (TodoWrite / TaskCreate), son adımlar; onay/soru kartı beklerken dikkati dağıtan ikincil kartları gizleyen odak modu.
+- **Bitince:** genişletilebilir Markdown özet kartı, kısa sohbet geçmişi ve tek tıkla panoya kopyalama.
 - **Alt ajanlar:** çalışırken maskotun altında mini Emberbit'ler.
-- Esc ile kesilen görevi algılar; alt ajan patlamalarında başlık titremez.
+- Esc ile kesilen görevi algılar, çalışan terminal oturumlarını çentikten doğrudan durdurabilir ve kapatılan Terminal/iTerm sekmelerini otomatik temizler.
 
 ### Çentikten onay ve cevap
 - **İzin kartları:** İzin ver / Hep izin ver / Reddet / Terminal. Düzenlemelerde kırmızı-yeşil **diff önizlemesi**.
@@ -29,11 +28,11 @@ Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur
 ### Yanıtlar ve yeni sohbet
 - **Hızlı cevap:** Claude seni beklerken (ya da çalışırken, sıraya) çentikten yaz; metin doğru terminal sekmesine gider ve gönderilir.
 - **Görsel ekleme:** ⌘V, sürükle-bırak ya da 📎. Görseller PNG olarak önbelleğe kaydedilip mesaja dosya yolu olarak eklenir.
-- **Yeni sohbet:** istem + proje klasörü seç; `claude` yeni bir Terminal ya da iTerm2 penceresinde başlar (en son hangisini kullandıysan).
+- **Yeni sohbet:** istem, proje klasörü ve kurulu CLI ajanını (`Claude`, `Codex`, `Gemini`) seç; yeni bir Terminal ya da iTerm2 penceresinde başlar (en son hangisini kullandıysan).
 
 ### Birden fazla oturum
-- Oturum sekmeleri; tıkla ya da ⌥⌘] / ⌥⌘[ ile geç.
-- **Terminale git** (⌥⌘T): tam o sekme/panel öne gelir.
+- Ajan renk noktalı, yatay kaydırılabilir ve hover `×` ile kapatılabilir oturum sekmeleri; üst çubukta tek tık sessize alma (DND) ve `…` hızlı menüsü (1 saat sustur, boşta sekmeleri temizle, İstatistikler, Ayarlar). ⌥⌘] / ⌥⌘[ ile geç.
+- **Uygulamayı aç** (⌥⌘T): tam o terminal sekmesi/paneli ya da masaüstü uygulaması (Antigravity, VS Code, Cursor…) öne gelir.
 
 ### Desteklenen terminaller
 
@@ -50,8 +49,8 @@ Native macOS uygulaması (SwiftUI + AppKit). Çentikte Dynamic Island gibi durur
 Diğerleri (Claude Desktop, VS Code…) uygulama olarak öne getirilir.
 
 ### Diğer ajanlar
-- **Codex CLI** ve **Gemini CLI**: Ayarlar → Diğer ajanlar (`~/.codex/hooks.json`, `~/.gemini/settings.json`; ilk yazmadan önce `.emberbit.bak` yedeği).
-- Codex'te kurulumdan sonra Codex içinde `/hooks` ile onayla. Gemini yalnızca durum gösterir.
+- **Codex CLI**, **Gemini CLI** ve **Antigravity** (Masaüstü / IDE / CLI): Ayarlar → Diğer ajanlar (`~/.codex/hooks.json`, `~/.gemini/settings.json`, `~/.gemini/config/hooks.json`; ilk yazmadan önce `.emberbit.bak` yedeği).
+- Codex'te kurulumdan sonra Codex içinde `/hooks` ile onayla. Gemini ve Antigravity yalnızca durum gösterir; onaylar kendi uygulamasında kalır.
 
 ### Plan limitleri (isteğe bağlı)
 - 5 saatlik / 7 günlük kullanım yüzdesi adanın üst çubuğunda; üzerine gelince sıfırlanma zamanı.

@@ -4,7 +4,7 @@ cask "emberbit" do
 
   url "https://github.com/js-lover/emberbit/releases/download/v#{version}/Emberbit-#{version}.dmg"
   name "Emberbit"
-  desc "Shows Claude Code, Codex and Gemini CLI sessions in the MacBook notch"
+  desc "Shows Claude Code, Codex, Gemini CLI and Antigravity sessions in the MacBook notch"
   homepage "https://github.com/js-lover/emberbit"
 
   livecheck do

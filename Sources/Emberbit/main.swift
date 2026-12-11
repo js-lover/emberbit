@@ -78,14 +78,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(forName: .emberbitHotKeysPause, object: nil, queue: .main) { _ in
             HotKeys.unregisterAll()
         }
+        NotificationCenter.default.addObserver(forName: .emberbitOpenSettings, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openSettings() }
+        }
+        NotificationCenter.default.addObserver(forName: .emberbitOpenStats, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openStats() }
+        }
         _ = SystemState.shared
+        _ = QuietState.shared
         UsageLimits.shared.start()
         DispatchQueue.global(qos: .background).async { ImageAttachments.cleanup() }
 
         store.onNotify = { [weak self] title, body, sid in
             guard let self else { return }
             let mode = UserDefaults.standard.string(forKey: "notifyMode") ?? "hidden"
-            if Quiet.quietHoursNow { return }
+            if Quiet.notificationsMuted { return }
             if mode == "always" || (mode == "hidden" && !self.controller.islandInView) {
                 self.notifier.post(title: title, body: body, sessionId: sid)
             }
@@ -147,8 +154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showAbout() {
-        let text = L("Claude Code (ve Codex / Gemini CLI) oturumlarını MacBook çentiğinde gösteren açık kaynak yardımcı.\n\nEmberbit bağımsız bir projedir; Anthropic, OpenAI veya Google ile bağlantılı değildir ve onlar tarafından desteklenmez. Claude, Anthropic PBC'nin ticari markasıdır.\n\nMIT lisansı · github.com/js-lover/emberbit",
-                     "Open-source companion that shows Claude Code (and Codex / Gemini CLI) sessions in the MacBook notch.\n\nEmberbit is an independent project, not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.\n\nMIT License · github.com/js-lover/emberbit")
+        let text = L("Claude Code, Codex, Gemini CLI ve Antigravity oturumlarını MacBook çentiğinde gösteren açık kaynak yardımcı.\n\nEmberbit bağımsız bir projedir; Anthropic, OpenAI veya Google ile bağlantılı değildir ve onlar tarafından desteklenmez. Claude, Anthropic PBC'nin ticari markasıdır.\n\nMIT lisansı · github.com/js-lover/emberbit",
+                     "Open-source companion that shows Claude Code, Codex, Gemini CLI and Antigravity sessions in the MacBook notch.\n\nEmberbit is an independent project, not affiliated with or endorsed by Anthropic, OpenAI or Google. Claude is a trademark of Anthropic PBC.\n\nMIT License · github.com/js-lover/emberbit")
         let credits = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
@@ -196,6 +203,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sounds = item(L("Sesler", "Sounds"), #selector(toggleSounds))
         sounds.state = store.soundsOn ? .on : .off
         menu.addItem(sounds)
+        let mute = item(QuietState.shared.isMuted ? L("Sessizden çıkar", "Unmute alerts") : L("Sessize al (DND)", "Mute alerts (DND)"), #selector(toggleManualMute))
+        mute.state = QuietState.shared.isMuted ? .on : .off
+        menu.addItem(mute)
         let login = item(L("Girişte başlat", "Launch at login"), #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
@@ -296,6 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func toggleTerminalFirst() { store.terminalFirstWhenFront.toggle() }
     @objc private func toggleSounds() { store.soundsOn.toggle() }
+    @objc private func toggleManualMute() { QuietState.shared.toggleMute() }
     @objc private func peek() { controller.togglePeek() }
     @objc private func quit() { NSApp.terminate(nil) }
 
@@ -311,6 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Demo
 
     @objc private func runDemo() {
+        store.clearDemos()
         let sid = "demo-\(Int(Date().timeIntervalSince1970))"
         let cwd = "/Users/demo/emberbit-demo"
         func ev(_ name: String, _ extra: [String: Any] = [:]) -> [String: Any] {
@@ -344,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             (21.0, { self.store.resolveAll(sessionId: sid, .allow) }),
             (21.2, { self.store.injectDemo(tool("Bash", ["command": "npm test", "description": L("Testleri çalıştırıyor", "Running the tests")])) }),
             (24.0, { self.store.injectDemo(todos(["completed", "completed", "completed", "completed"])) }),
-            (25.0, { self.store.injectDemo(ev("Stop")) }),
+            (25.0, { self.store.injectDemo(ev("Stop", ["last_assistant_message": L("**LoginForm.tsx** ve **validation.ts** güncellendi: e-posta + şifre doğrulaması eklendi, tüm testler geçti.", "Updated **LoginForm.tsx** and **validation.ts**: added email and password validation, all tests pass.")])) }),
         ]
         for (t, f) in steps {
             DispatchQueue.main.asyncAfter(deadline: .now() + t) { f() }

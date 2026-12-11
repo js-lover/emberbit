@@ -11,7 +11,7 @@ struct NotchGeometry: Equatable {
     var screenFrame: CGRect = .zero
 
     static let compactWing: CGFloat = 112
-    static let expandedWidth: CGFloat = 460
+    static let expandedWidth: CGFloat = 520
     static let barlessCompactWidth: CGFloat = 270
 }
 
@@ -333,6 +333,7 @@ final class NotchController: ObservableObject {
             newMode = .hidden
         }
         if newMode != mode {
+            if newMode == .compact { store.releaseIdleSelectionIfAnotherActive() }
             withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) { mode = newMode }
         }
         updateMouseHandling()

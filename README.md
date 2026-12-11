@@ -6,7 +6,6 @@
 
 Türkçe: [README.tr.md](README.tr.md)
 
-<!-- TODO: add docs/images/hero.png (screenshot of the expanded island) -->
 ![Emberbit in the notch](docs/images/hero.png)
 
 Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a Dynamic Island. On Macs without a notch it sits at the top centre of the menu bar. It follows your Claude Code sessions live through Claude Code hooks. Everything runs locally, with no account and no telemetry.
@@ -14,11 +13,11 @@ Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a D
 ## Features
 
 ### Live progress
-- **Compact island:** an animated Emberbit on the left, with plan progress (`2/5`) or elapsed time. On the right, a flickering pixel ember with changing forge-themed verbs (*Kindling…, Tempering…*). Short labels appear for "needs approval", "waiting" and "done".
-- **Expanded island** (hover, or ⌥⌘C): project, current activity, elapsed time, step count, context-window gauge, the plan (TodoWrite / TaskCreate), recent steps, and a **Last reply** card that renders Claude's latest answer as Markdown, with short chat history.
-- **When a task finishes:** a summary from Claude's last message, plus a small celebration.
+- **Compact island:** an animated Emberbit on the left, with plan progress (`2/5`) or elapsed time. On the right, a flickering pixel ember with changing forge-themed verbs (*Kindling…, Tempering…*), plus colored micro-dots when multiple agents run concurrently. Short labels appear for "needs approval", "waiting" and "done".
+- **Expanded island** (hover, or ⌥⌘C): project, current activity, elapsed time, step count, context-window gauge, the plan (TodoWrite / TaskCreate), recent steps, and a focus mode that keeps permission and question cards front and centre.
+- **When a task finishes:** an expandable summary card with Markdown rendering, short chat history, and one-click copy.
 - **Subagents:** mini Emberbits appear under the mascot while Task/Agent subagents run.
-- Detects tasks you interrupted with Esc. Bursts of subagent events don't make the title flicker.
+- Detects tasks interrupted with Esc, lets you interrupt running terminal turns directly from the notch, and automatically prunes closed Terminal/iTerm tabs.
 
 ### Approve and answer from the notch
 - **Permission cards:** Allow / Always allow / Deny / Terminal. Edits show a red/green **diff preview** (Edit, MultiEdit, Write).
@@ -29,11 +28,11 @@ Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a D
 ### Replies and new chats
 - **Quick reply:** type in the notch while Claude waits for you (or queue a message while it works). The text is typed into the right terminal tab and sent.
 - **Images:** paste with ⌘V, drag and drop, or click 📎. Images are saved as PNGs in a local cache and added to the message as file paths, which Claude reads.
-- **New chat:** pick a prompt and a project folder. `claude` starts in a new Terminal or iTerm2 window, using whichever of the two you last used.
+- **New chat:** pick a prompt, a project folder, and any installed CLI agent (Claude, Codex, Gemini); it starts in a new Terminal or iTerm2 window, using whichever of the two you last used.
 
 ### Multiple sessions
-- Session tabs in the expanded island. Click one, or switch with ⌥⌘] / ⌥⌘[.
-- **Go to terminal** (⌥⌘T) brings that exact tab or pane to the front.
+- Horizontally scrollable session tabs with agent color dots, hover close (`×`), and a quick menu (`…`) for clearing idle tabs, opening Stats/Settings, or muting alerts for 1 hour. Switch with ⌥⌘] / ⌥⌘[.
+- **Open app** (⌥⌘T) brings that exact terminal tab, pane, or desktop app (Antigravity, VS Code, Cursor…) to the front.
 
 ### Supported terminals
 
@@ -50,9 +49,9 @@ Emberbit is a native macOS app (SwiftUI + AppKit). It sits in the notch like a D
 Other hosts (Claude Desktop, VS Code, …) are brought to the front as an app.
 
 ### Other agents
-- **Codex CLI** and **Gemini CLI**: install or remove their hooks from Settings → Other agents (`~/.codex/hooks.json`, `~/.gemini/settings.json`, with a `.emberbit.bak` backup made before the first write).
+- **Codex CLI**, **Gemini CLI** and **Antigravity** (Desktop / IDE / CLI): install or remove their hooks from Settings → Other agents (`~/.codex/hooks.json`, `~/.gemini/settings.json`, `~/.gemini/config/hooks.json`, with a `.emberbit.bak` backup made before the first write).
 - For Codex, approve the hooks once inside Codex with `/hooks`. After that, permissions can be granted from the notch.
-- Gemini shows status only.
+- Gemini and Antigravity show status only; approvals stay in their own app.
 
 ### Plan limits (opt-in)
 - Shows 5-hour and 7-day usage percentages in the island's top bar. Hover to see the reset time.

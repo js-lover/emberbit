@@ -154,6 +154,24 @@ enum TerminalBackends {
         }
     }
 
+    /// Sends Escape to interrupt the running turn in the session's terminal pane.
+    static func interrupt(_ t: TerminalTarget, completion: @escaping (Bool) -> Void) {
+        switch kind(for: t) {
+        case .appleScript:
+            TerminalBridge.interrupt(bundle: t.bundle!, tty: t.tty!, completion: completion)
+        case .ghostty:
+            runAppleScript(ghosttyScript(tty: t.tty!, action: "send key \"escape\" to t"), completion: completion)
+        case .tmux:
+            cli(tmuxPath, Cmd.tmuxEscape(socket: t.env.tmuxSocket, pane: t.env.tmuxPane!)) { ok, _ in completion(ok) }
+        case .kitty:
+            cli(kittyPath, Cmd.kittyEscape(socket: t.env.kittySocket!, window: t.env.kittyWindow!)) { ok, _ in completion(ok) }
+        case .wezterm:
+            cli(weztermPath, Cmd.wezEscape(pane: t.env.wezPane!), env: wezEnv(t)) { ok, _ in completion(ok) }
+        case .activateOnly:
+            completion(false)
+        }
+    }
+
     /// Visible text of the session's pane (nil when unknown / not permitted).
     static func read(_ t: TerminalTarget, completion: @escaping (String?) -> Void) {
         let done: (Bool, String) -> Void = { ok, out in completion(ok && !out.isEmpty ? out : nil) }
@@ -377,6 +395,9 @@ enum TerminalBackends {
         static func tmuxEnter(socket: String?, pane: String) -> [String] {
             tmuxBase(socket) + ["send-keys", "-t", pane, "Enter"]
         }
+        static func tmuxEscape(socket: String?, pane: String) -> [String] {
+            tmuxBase(socket) + ["send-keys", "-t", pane, "Escape"]
+        }
         static func tmuxCapture(socket: String?, pane: String) -> [String] {
             tmuxBase(socket) + ["capture-pane", "-p", "-t", pane]
         }
@@ -427,6 +448,9 @@ enum TerminalBackends {
         static func kittyEnter(socket: String, window: String) -> [String] {
             kittyBase(socket) + ["send-text", "--match", "id:\(window)", "\\r"]
         }
+        static func kittyEscape(socket: String, window: String) -> [String] {
+            kittyBase(socket) + ["send-text", "--match", "id:\(window)", "\\x1b"]
+        }
         static func kittyGetText(socket: String, window: String) -> [String] {
             kittyBase(socket) + ["get-text", "--match", "id:\(window)"]
         }
@@ -452,6 +476,7 @@ enum TerminalBackends {
             ["cli", "send-text", "--pane-id", pane, "--no-paste", "--", text]
         }
         static func wezEnter(pane: String) -> [String] { ["cli", "send-text", "--pane-id", pane, "--no-paste", "\r"] }
+        static func wezEscape(pane: String) -> [String] { ["cli", "send-text", "--pane-id", pane, "--no-paste", "\u{1B}"] }
         static func wezGetText(pane: String) -> [String] { ["cli", "get-text", "--pane-id", pane] }
         static func wezListClients() -> [String] { ["cli", "list-clients", "--format", "json"] }
 

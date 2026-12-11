@@ -4,7 +4,7 @@ import SwiftUI
 /// Coding agents that can report to the notch. Hooks identify themselves with the
 /// `X-Emberbit-Agent` header; Claude Code's hooks send none.
 enum AgentKind: String, CaseIterable, Identifiable {
-    case claude, codex, gemini
+    case claude, codex, gemini, antigravity
     var id: String { rawValue }
 
     init(header: String?) {
@@ -16,20 +16,47 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .claude: "Claude Code"
         case .codex: "Codex"
         case .gemini: "Gemini"
+        case .antigravity: "Antigravity"
         }
     }
 
+    var shortTitle: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .gemini: "Gemini"
+        case .antigravity: "Antigravity"
+        }
+    }
+
+    /// CLI executable name for launching a new chat from the notch; nil for desktop-only agents.
+    var cliCommand: String? {
+        switch self {
+        case .claude: "claude"
+        case .codex: "codex"
+        case .gemini: "gemini"
+        case .antigravity: nil
+        }
+    }
+
+    /// Whether Emberbit currently reads plan usage limits for this agent.
+    var hasPlanLimits: Bool { self == .claude }
+
+    /// CLI agents that can be launched from the new-chat composer.
+    static var cliLaunchable: [AgentKind] { [.claude, .codex, .gemini] }
+
     var tint: Color {
         switch self {
-        case .claude: .orange
+        case .claude: Palette.orange
         case .codex: Color(red: 0.45, green: 0.75, blue: 0.65)
         case .gemini: Color(red: 0.45, green: 0.6, blue: 1.0)
+        case .antigravity: Color(red: 0.68, green: 0.55, blue: 1.0)
         }
     }
 }
 
-/// Maps Codex / Gemini hook payloads to the Claude Code hook shape that `SessionStore.handle`
-/// understands (hook_event_name, session_id, cwd, tool_name, tool_input, transcript_path, …)
+/// Maps Codex / Gemini / Antigravity hook payloads to the Claude Code hook shape that
+/// `SessionStore.handle` understands (hook_event_name, session_id, cwd, tool_name, tool_input, …)
 /// and tags them with `agent`.
 enum AgentEvents {
     static func normalize(_ json: [String: Any], agent header: String?) -> [String: Any] {
@@ -37,6 +64,7 @@ enum AgentEvents {
         case .claude: return json
         case .codex: return codex(json)
         case .gemini: return gemini(json)
+        case .antigravity: return antigravity(json)
         }
     }
 
@@ -150,6 +178,116 @@ enum AgentEvents {
             }
             return ("TodoWrite", ["todos": todos])
         default: return (name, i)
+        }
+    }
+
+    // MARK: Antigravity
+    // Antigravity hooks (~/.gemini/config/hooks.json) use camelCase protojson payloads:
+    // common fields: conversationId, workspacePaths, cwd, hookEventName, lastUserInput, modelName.
+    // PreToolUse / PostToolUse wrap tool info in toolCall: {id, name, args}.
+    // PreInvocation carries invocationNum (0 = start of a new user turn).
+    // Stop carries terminationReason ("NO_TOOL_CALL", "USER_CANCELED", ...).
+
+    static func antigravity(_ json: [String: Any]) -> [String: Any] {
+        var out: [String: Any] = ["agent": AgentKind.antigravity.rawValue]
+        if let cid = json["conversationId"] as? String ?? json["session_id"] as? String {
+            out["session_id"] = cid
+        }
+        let cwd = (json["cwd"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            ?? (json["workspacePaths"] as? [String])?.first
+            ?? ""
+        out["cwd"] = cwd
+        let event = json["hookEventName"] as? String ?? json["hook_event_name"] as? String ?? ""
+        switch event {
+        case "SessionStart":
+            out["hook_event_name"] = "SessionStart"
+        case "PreInvocation":
+            let num = (json["invocationNum"] as? NSNumber)?.intValue ?? 0
+            if num == 0 {
+                out["hook_event_name"] = "UserPromptSubmit"
+                out["prompt"] = json["lastUserInput"] as? String ?? ""
+            } else {
+                out["hook_event_name"] = "PreInvocation"
+            }
+        case "PreToolUse", "PostToolUse":
+            out["hook_event_name"] = event
+            let call = json["toolCall"] as? [String: Any]
+            let rawName = call?["name"] as? String ?? json["tool_name"] as? String ?? ""
+            let rawArgs = call?["args"] as? [String: Any] ?? json["tool_input"] as? [String: Any] ?? [:]
+            let (name, input) = antigravityTool(rawName, rawArgs)
+            out["tool_name"] = name
+            out["tool_input"] = input
+        case "Stop":
+            if json["terminationReason"] as? String == "USER_CANCELED" {
+                out["hook_event_name"] = "Notification"
+                out["notification_type"] = "idle_prompt"
+            } else {
+                out["hook_event_name"] = "Stop"
+            }
+        default:
+            out["hook_event_name"] = event
+        }
+        return out
+    }
+
+    /// Antigravity built-in tool -> Claude tool name + keys ToolDescriber / SessionStore read.
+    static func antigravityTool(_ name: String, _ args: [String: Any]) -> (String, [String: Any]) {
+        var i = args
+        func first(_ keys: String...) -> String? {
+            keys.lazy.compactMap { args[$0] as? String }.first { !$0.isEmpty }
+        }
+        func setPath(_ keys: String...) {
+            if i["file_path"] == nil, let v = keys.lazy.compactMap({ args[$0] as? String }).first(where: { !$0.isEmpty }) {
+                i["file_path"] = v
+            }
+        }
+        switch name {
+        case "run_command":
+            if i["command"] == nil, let c = first("CommandLine", "command") { i["command"] = c }
+            if i["description"] == nil, let d = first("toolSummary") { i["description"] = d }
+            return ("Bash", i)
+        case "read_file", "view_file", "view_file_outline", "view_code_item":
+            setPath("Path", "AbsolutePath", "File", "path")
+            return ("Read", i)
+        case "write_file", "write_to_file":
+            setPath("Path", "TargetFile", "path")
+            return ("Write", i)
+        case "edit_file", "replace_file_content", "multi_replace_file_content":
+            setPath("Path", "TargetFile", "path")
+            return ("Edit", i)
+        case "find_by_name":
+            if i["pattern"] == nil, let p = first("Pattern", "SearchDirectory") { i["pattern"] = p }
+            return ("Glob", i)
+        case "list_dir":
+            return ("LS", i)
+        case "grep_search":
+            if i["pattern"] == nil, let q = first("Query", "pattern") { i["pattern"] = q }
+            return ("Grep", i)
+        case "search_web":
+            if i["query"] == nil, let q = first("query", "Query") { i["query"] = q }
+            return ("WebSearch", i)
+        case "read_url_content":
+            if i["url"] == nil, let u = first("Url", "url") { i["url"] = u }
+            return ("WebFetch", i)
+        case "invoke_subagent":
+            if i["description"] == nil, let r = first("Role", "TypeName") { i["description"] = r }
+            return ("Agent", i)
+        case "ask_question":
+            return ("AskUserQuestion", i)
+        case "update_steps":
+            let steps = (args["steps"] as? [[String: Any]] ?? []).map { s -> [String: Any] in
+                let title = s["title"] as? String ?? ""
+                let raw = s["status"] as? String ?? "pending"
+                let status = (raw == "done" || raw == "skipped") ? "completed" : (raw == "in_progress" ? "in_progress" : "pending")
+                return ["content": title, "activeForm": title, "status": status]
+            }
+            return ("TodoWrite", ["todos": steps])
+        case "call_mcp_tool":
+            let srv = first("ServerName") ?? "mcp"
+            let tool = first("ToolName") ?? ""
+            return ("mcp__\(srv)__\(tool)", i)
+        default:
+            return (name, i)
         }
     }
 }

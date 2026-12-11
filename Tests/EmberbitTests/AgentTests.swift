@@ -89,6 +89,82 @@ final class AgentEventsTests: XCTestCase {
         store.handle(event: ["session_id": "c9", "hook_event_name": "SessionStart", "cwd": "/w"], termApp: nil)
         XCTAssertEqual(store.sessions["c9"]?.agent, "claude")
     }
+
+    // Shapes from the Antigravity hooks.json contract (camelCase protojson).
+    func testAntigravityEventAndToolMapping() {
+        let base: [String: Any] = ["conversationId": "ag-1", "workspacePaths": ["/w/app"], "cwd": "/w/app"]
+        func n(_ extra: [String: Any]) -> [String: Any] { AgentEvents.normalize(base.merging(extra) { $1 }, agent: "antigravity") }
+
+        let start = n(["hookEventName": "SessionStart"])
+        XCTAssertEqual(start["agent"] as? String, "antigravity")
+        XCTAssertEqual(start["session_id"] as? String, "ag-1")
+        XCTAssertEqual(start["hook_event_name"] as? String, "SessionStart")
+
+        let turn0 = n(["hookEventName": "PreInvocation", "invocationNum": 0, "lastUserInput": "Fix tests"])
+        XCTAssertEqual(turn0["hook_event_name"] as? String, "UserPromptSubmit")
+        XCTAssertEqual(turn0["prompt"] as? String, "Fix tests")
+
+        let turn2 = n(["hookEventName": "PreInvocation", "invocationNum": 2, "lastUserInput": "Fix tests"])
+        XCTAssertEqual(turn2["hook_event_name"] as? String, "PreInvocation")
+
+        let bash = n(["hookEventName": "PreToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "swift test", "toolSummary": "Run tests"]]])
+        XCTAssertEqual(bash["hook_event_name"] as? String, "PreToolUse")
+        XCTAssertEqual(bash["tool_name"] as? String, "Bash")
+        XCTAssertEqual((bash["tool_input"] as? [String: Any])?["command"] as? String, "swift test")
+        XCTAssertEqual((bash["tool_input"] as? [String: Any])?["description"] as? String, "Run tests")
+
+        let edit = n(["hookEventName": "PreToolUse", "toolCall": ["name": "edit_file", "args": ["Path": "/w/app/A.swift"]]])
+        XCTAssertEqual(edit["tool_name"] as? String, "Edit")
+        XCTAssertEqual((edit["tool_input"] as? [String: Any])?["file_path"] as? String, "/w/app/A.swift")
+
+        let steps = n(["hookEventName": "PreToolUse", "toolCall": ["name": "update_steps", "args": ["steps": [
+            ["title": "Read", "status": "done"], ["title": "Edit", "status": "in_progress"],
+        ]]]])
+        XCTAssertEqual(steps["tool_name"] as? String, "TodoWrite")
+        let todos = (steps["tool_input"] as? [String: Any])?["todos"] as? [[String: Any]]
+        XCTAssertEqual(todos?.count, 2)
+        XCTAssertEqual(todos?.first?["status"] as? String, "completed")
+        XCTAssertEqual(todos?.last?["status"] as? String, "in_progress")
+
+        let mcp = AgentEvents.antigravityTool("call_mcp_tool", ["ServerName": "StitchMCP", "ToolName": "get_screen"])
+        XCTAssertEqual(mcp.0, "mcp__StitchMCP__get_screen")
+        XCTAssertEqual(AgentEvents.antigravityTool("ask_question", [:]).0, "AskUserQuestion")
+        XCTAssertEqual(AgentEvents.antigravityTool("invoke_subagent", ["Role": "Researcher"]).0, "Agent")
+
+        XCTAssertEqual(n(["hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL"])["hook_event_name"] as? String, "Stop")
+        let cancel = n(["hookEventName": "Stop", "terminationReason": "USER_CANCELED"])
+        XCTAssertEqual(cancel["hook_event_name"] as? String, "Notification")
+        XCTAssertEqual(cancel["notification_type"] as? String, "idle_prompt")
+
+        // Fallback to workspacePaths when cwd is absent.
+        let noCwd = AgentEvents.normalize(["conversationId": "ag-2", "workspacePaths": ["/w/ws"], "hookEventName": "SessionStart"], agent: "antigravity")
+        XCTAssertEqual(noCwd["cwd"] as? String, "/w/ws")
+    }
+
+    @MainActor
+    func testStoreHandlesAntigravityTurnAndSteps() {
+        let store = SessionStore()
+        let ev1 = AgentEvents.normalize(["conversationId": "ag-9", "cwd": "/w/proj", "hookEventName": "PreInvocation",
+                                         "invocationNum": 0, "lastUserInput": "Build feature"], agent: "antigravity")
+        store.handle(event: ev1, termApp: "com.google.antigravity")
+        XCTAssertEqual(store.sessions["ag-9"]?.agent, "antigravity")
+        XCTAssertEqual(store.sessions["ag-9"]?.prompt, "Build feature")
+        XCTAssertEqual(store.sessions["ag-9"]?.termBundle, "com.google.antigravity")
+
+        let ev2 = AgentEvents.normalize(["conversationId": "ag-9", "cwd": "/w/proj", "hookEventName": "PostToolUse",
+                                         "toolCall": ["name": "update_steps", "args": ["steps": [
+                                             ["title": "Step 1", "status": "done"],
+                                             ["title": "Step 2", "status": "in_progress"],
+                                         ]]]], agent: "antigravity")
+        store.handle(event: ev2, termApp: "com.google.antigravity")
+        XCTAssertEqual(store.sessions["ag-9"]?.todos.count, 2)
+        XCTAssertEqual(store.sessions["ag-9"]?.doneTodos, 1)
+
+        let ev3 = AgentEvents.normalize(["conversationId": "ag-9", "cwd": "/w/proj", "hookEventName": "PostToolUse",
+                                         "toolCall": ["name": "edit_file", "args": ["Path": "/w/proj/App.swift"]]], agent: "antigravity")
+        store.handle(event: ev3, termApp: "com.google.antigravity")
+        XCTAssertEqual(store.sessions["ag-9"]?.recent.first?.text, "Düzenliyor · App.swift")
+    }
 }
 
 final class AgentInstallerTests: XCTestCase {
@@ -104,6 +180,7 @@ final class AgentInstallerTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
         unsetenv("EMBERBIT_CODEX_HOOKS_PATH")
         unsetenv("EMBERBIT_GEMINI_SETTINGS_PATH")
+        unsetenv("EMBERBIT_ANTIGRAVITY_HOOKS_PATH")
     }
 
     private func object(_ url: URL) throws -> [String: Any] {
@@ -184,6 +261,52 @@ final class AgentInstallerTests: XCTestCase {
         XCTAssertNoThrow(try AgentHookInstaller.codex.uninstall())
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("none").path))
     }
+
+    func testAntigravityInstallUsesNamedHookAndPreservesOthers() throws {
+        let file = dir.appendingPathComponent("config/hooks.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        setenv("EMBERBIT_ANTIGRAVITY_HOOKS_PATH", file.path, 1)
+        let original = """
+        {
+          "lint-checker": {
+            "PostToolUse": [
+              { "matcher": "edit_file", "hooks": [ { "type": "command", "command": "./lint.sh" } ] }
+            ]
+          }
+        }
+        """
+        try original.write(to: file, atomically: true, encoding: .utf8)
+        let inst = AgentHookInstaller.antigravity
+        XCTAssertTrue(inst.cliDetected)
+        XCTAssertFalse(inst.isInstalled())
+        try inst.install()
+        try inst.install() // idempotent
+        XCTAssertTrue(inst.isInstalled())
+
+        let root = try object(file)
+        XCTAssertNotNil(root["lint-checker"])
+        let eb = try XCTUnwrap(root["emberbit"] as? [String: Any])
+        // Flat lifecycle events
+        let preInv = try XCTUnwrap((eb["PreInvocation"] as? [[String: Any]])?.first)
+        XCTAssertEqual(preInv["type"] as? String, "command")
+        let cmd = preInv["command"] as? String ?? ""
+        XCTAssertTrue(cmd.contains("X-Emberbit-Agent: antigravity"))
+        XCTAssertTrue(cmd.contains("com.google.antigravity"))
+        XCTAssertTrue(cmd.contains("printf '{}'"))
+        XCTAssertNil(preInv["matcher"])
+        // Grouped tool events (observer-only: PreToolUse omitted so Antigravity permissions are never altered)
+        XCTAssertNil(eb["PreToolUse"])
+        let postTool = try XCTUnwrap((eb["PostToolUse"] as? [[String: Any]])?.first)
+        XCTAssertEqual(postTool["matcher"] as? String, "*")
+        XCTAssertEqual((postTool["hooks"] as? [[String: Any]])?.first?["type"] as? String, "command")
+        XCTAssertEqual(try String(contentsOf: inst.backupURL, encoding: .utf8), original)
+
+        try inst.uninstall()
+        XCTAssertFalse(inst.isInstalled())
+        let after = try object(file)
+        XCTAssertNotNil(after["lint-checker"])
+        XCTAssertNil(after["emberbit"])
+    }
 }
 
 final class UpdaterConfigTests: XCTestCase {
@@ -196,12 +319,12 @@ final class UpdaterConfigTests: XCTestCase {
         XCTAssertTrue(AppUpdater.isConfigured(info: ["SUFeedURL": "https://x.dev/appcast.xml", "SUPublicEDKey": "abc="]))
     }
 
-    func testShippedInfoPlistKeepsUpdatesOff() throws {
+    func testShippedInfoPlistHasSparkleKeys() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Resources/Info.plist")
         let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
-        XCTAssertNotNil(info?["SUFeedURL"])
-        XCTAssertNotNil(info?["SUPublicEDKey"])
-        XCTAssertFalse(AppUpdater.isConfigured(info: info))
+        let feed = try XCTUnwrap(info?["SUFeedURL"] as? String)
+        XCTAssertTrue(feed.hasPrefix("https://"), "SUFeedURL should use HTTPS")
+        XCTAssertTrue(info?["SUPublicEDKey"] is String, "SUPublicEDKey key must exist in Info.plist")
     }
 }

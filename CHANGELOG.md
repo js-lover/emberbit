@@ -11,12 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 First public release.
 
 ### Island
-- Compact island in the notch (or the menu-bar centre on Macs without a notch) with Emberbit, an animated pixel-art ember spirit, plan progress or elapsed time, and a flickering pixel-ember spinner with changing forge-themed verbs (English or Turkish).
-- Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate) and recent steps.
-- Last reply card that renders Claude's latest answer as Markdown, with a short chat history.
-- Summary of Claude's last message and a small celebration when a task finishes.
+- Compact island in the notch (or the menu-bar centre on Macs without a notch) with Emberbit, an animated pixel-art ember spirit, plan progress or elapsed time, a flickering pixel-ember spinner with changing forge-themed verbs (English or Turkish), and colored multi-agent status dots when multiple sessions run at once.
+- Expanded island on hover or ⌥⌘C: project, current activity, duration, step count, context-window gauge, plan (TodoWrite / TaskCreate), recent steps, and focus mode that hides secondary cards while a permission or question waits.
+- Unified finished summary card that stays visible until your next prompt or dismiss, expands to full Markdown and short chat history, and includes a one-click copy button.
 - Mini Emberbits for running subagents; no title flicker during subagent bursts.
-- Detects tasks interrupted with Esc so sessions don't get stuck as running.
+- Detects tasks interrupted with Esc and can interrupt running terminal turns directly from the notch; automatically prunes closed Terminal/iTerm tabs and old demos.
 - Multi-display support: notched screen, follow the mouse, or active screen; keeps clear of menus and status icons.
 
 ### Approvals and replies
@@ -25,17 +24,17 @@ First public release.
 - Smart routing: asks in the terminal when you are looking at that session's tab, and hands a waiting card over to the terminal when you switch to it.
 - Quick reply from the notch to the right terminal tab, including queued messages while Claude works.
 - Image attachments by paste, drag and drop or the paperclip button, passed to Claude as file paths.
-- New chat composer that starts claude in a new Terminal or iTerm2 window in the chosen project folder.
-- Session tabs with ⌥⌘] / ⌥⌘[ and Go to terminal with ⌥⌘T.
+- New chat composer that starts Claude, Codex or Gemini CLI in a new Terminal or iTerm2 window in the chosen project folder.
+- Horizontally scrollable session tabs with hover close (`×`), clear idle tabs, ⌥⌘] / ⌥⌘[ switching, and dynamic Open app button (⌥⌘T) for Terminal, iTerm, Ghostty, Antigravity and more.
 
 ### Terminals and agents
 - Tab focus, quick reply and front-tab detection for Terminal.app, iTerm2, tmux, kitty, WezTerm and Ghostty 1.3+; Warp and other apps are brought to the front.
-- Codex CLI hooks (status and approvals from the notch) and Gemini CLI hooks (status), installed from Settings with backups.
+- Codex CLI hooks (status and approvals from the notch), Gemini CLI hooks (status), and Antigravity hooks (status and steps), installed from Settings with backups.
 
 ### Settings and quiet
 - Settings window: permissions, appearance, sounds, notification mode, launch at login, hook install and removal.
 - macOS notification fallback when the island isn't visible, or always.
-- Smart suppress when the session's tab is already in front, silence while the screen is locked, and quiet hours.
+- Smart suppress when the session's tab is already in front, quick mute / 1-hour snooze (DND) and quick menu in the island top bar, silence while the screen is locked, and quiet hours.
 - Rebindable global shortcuts with a recorder and conflict warning.
 - Lower CPU use: animations and cursor polling pause while the screen is locked or asleep.
 - English and Turkish UI with a System / English / Türkçe picker.

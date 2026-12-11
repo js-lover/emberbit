@@ -85,12 +85,12 @@ struct IslandRoot: View {
                 CompactView(store: store, geo: geo, leftWing: ctl.leftWing, rightWing: ctl.rightWing)
                     .padding(.horizontal, topR)
                     .frame(width: ctl.compactSize.width + topR * 2, height: geo.notchHeight)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                    .transition(.identity)
             case .expanded:
                 ExpandedView(store: store, ctl: ctl, geo: geo)
                     .padding(.horizontal, topR)
                     .frame(width: NotchGeometry.expandedWidth + topR * 2)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
             }
         }
         .background(Color.black)
@@ -132,11 +132,12 @@ struct CompactView: View {
     let rightWing: CGFloat
 
     var body: some View {
-        let s = store.displayed
+        let s = store.compactDisplayed
         let mood = s?.activity.mood ?? .idle
         let pixel = max(1.4, min(2, floor((geo.notchHeight - 4) / 13 * 4) / 4))
-        let active = store.sessions.values.filter { $0.activity != .idle }.count
-        let showBadge = active > 1 && rightWing >= 70
+        let activeSessions = store.tabs.filter { $0.activity != .idle }
+        let showDots = activeSessions.count > 1 && rightWing >= 70
+        let dotsReserve: CGFloat = showDots ? min(36, CGFloat(min(activeSessions.count, 4)) * 7 + (activeSessions.count > 4 ? 14 : 6)) : 4
         HStack(spacing: 0) {
             HStack(spacing: 5) {
                 MascotView(mood: mood, pixel: pixel, fps: (s?.activity.isWorking ?? false) || mood == .alert ? 12 : 6)
@@ -148,20 +149,48 @@ struct CompactView: View {
             HStack(spacing: 5) {
                 Spacer(minLength: 0)
                 RightStatus(session: s, hasPermission: store.permissions.contains { $0.questions.isEmpty },
-                            maxWidth: rightWing - (showBadge ? 22 : 4))
-                if showBadge {
-                    Text("\(active)")
-                        .font(.system(size: 8.5, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(Palette.orangeLight))
+                            maxWidth: max(20, rightWing - dotsReserve))
+                if showDots {
+                    MultiAgentDots(sessions: activeSessions, permissions: store.permissions)
                 }
             }
             .frame(width: rightWing)
             .padding(.trailing, 2)
         }
         .clipped()
+    }
+}
+
+/// Colored micro-dots for concurrent active sessions so multiple agents (Claude, Antigravity, Codex, Gemini)
+/// are visible at a glance without cluttering the compact notch.
+struct MultiAgentDots: View {
+    let sessions: [Session]
+    let permissions: [PendingPermission]
+    var maxDots = 4
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(sessions.prefix(maxDots)) { s in
+                let urgent = s.activity.isAttention || permissions.contains { $0.sessionId == s.id }
+                let done = s.activity == .done
+                Circle()
+                    .fill(done ? Palette.green : s.agentKind.tint)
+                    .frame(width: urgent ? 6.5 : 5, height: urgent ? 6.5 : 5)
+                    .overlay {
+                        if urgent {
+                            Circle().stroke(Palette.yellow.opacity(0.9), lineWidth: 1)
+                        }
+                    }
+            }
+            if sessions.count > maxDots {
+                Text("+\(sessions.count - maxDots)")
+                    .font(.system(size: 8, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.text2)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(Color.white.opacity(0.08)))
     }
 }
 
@@ -204,7 +233,7 @@ struct RightStatus: View {
                 label(L("Bitti", "Done"), color: Palette.green) {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.green)
                 }
-            } else if session != nil {
+            } else if session?.activity.isWorking == true {
                 ClaudeSpinnerText(seed: abs(session?.id.hashValue ?? 0) % 997, fontSize: 11.5, maxWidth: maxWidth)
             }
         }
@@ -299,6 +328,7 @@ struct ExpandedView: View {
     @ObservedObject var store: SessionStore
     @ObservedObject var ctl: NotchController
     @ObservedObject var limits = UsageLimits.shared
+    @ObservedObject var quiet = QuietState.shared
     let geo: NotchGeometry
 
     var body: some View {
@@ -328,33 +358,94 @@ struct ExpandedView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 6) {
-            Circle().fill(Palette.orange).frame(width: 6, height: 6)
-            if limits.enabled && (limits.fiveHour != nil || limits.sevenDay != nil) {
+        let shownAgent = store.displayed?.agentKind
+        let showUsage = UsageLimits.shouldShowChip(enabled: limits.enabled, hasData: limits.hasData, agent: shownAgent)
+        return HStack(spacing: 6) {
+            Circle().fill(shownAgent?.tint ?? Palette.orange).frame(width: 6, height: 6)
+            if showUsage {
                 UsageChip()
+            } else if let shownAgent, shownAgent != .claude {
+                Text(shownAgent.title)
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(shownAgent.tint)
+                    .lineLimit(1)
             } else {
                 Text("Emberbit")
                     .font(.system(size: 12, weight: .heavy, design: .rounded))
                     .foregroundStyle(Palette.orangeLight)
+                    .lineLimit(1)
             }
-            Spacer(minLength: geo.hasNotch ? geo.notchWidth : 10)
-            let n = store.sessions.count
-            Text(n == 0 ? L("boşta", "idle") : (n > 1 ? L("\(n) oturum\(cycleHint)", "\(n) sessions\(cycleHint)") : L("1 oturum", "1 session")))
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(Palette.text3)
-            Button {
-                withAnimation(.spring(response: 0.3)) { ctl.setComposing(!ctl.composing) }
-            } label: {
-                Image(systemName: ctl.composing ? "xmark" : "square.and.pencil")
-                    .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(ctl.composing ? Palette.text2 : Palette.orangeLight)
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+            Spacer(minLength: geo.hasNotch ? geo.notchWidth + 8 : 10)
+            HStack(spacing: 6) {
+                if store.sessions.count > 1 {
+                    Text("\(store.sessions.count)")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.text2)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.white.opacity(0.08)))
+                        .help(L("\(store.sessions.count) oturum\(cycleHint)", "\(store.sessions.count) sessions\(cycleHint)"))
+                }
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { quiet.toggleMute() }
+                } label: {
+                    Image(systemName: quiet.isMuted ? "bell.slash.fill" : "bell")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(quiet.isMuted ? Palette.yellow : Palette.text3)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(quiet.isMuted ? Palette.yellow.opacity(0.16) : Color.white.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(quiet.statusText ?? L("Ses ve bildirimleri sessize al", "Mute sounds and notifications"))
+
+                Button {
+                    withAnimation(.spring(response: 0.3)) { ctl.setComposing(!ctl.composing) }
+                } label: {
+                    Image(systemName: ctl.composing ? "xmark" : "square.and.pencil")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(ctl.composing ? Palette.text2 : Palette.orangeLight)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Yeni sohbet başlat", "Start a new chat"))
+
+                Menu {
+                    if quiet.isMuted {
+                        Button(L("Sessizden çıkar", "Unmute alerts")) { quiet.clearMute() }
+                    } else {
+                        Button(L("1 saat sessize al", "Mute for 1 hour")) { quiet.mute(forMinutes: 60) }
+                        Button(L("Sessize al (DND)", "Mute alerts (DND)")) { quiet.toggleMute() }
+                    }
+                    if store.hasIdleSessions {
+                        Divider()
+                        Button(L("Boşta sekmeleri temizle", "Clear idle tabs")) { store.clearIdle() }
+                    }
+                    Divider()
+                    Button(L("İstatistikler", "Statistics")) {
+                        NotificationCenter.default.post(name: .emberbitOpenStats, object: nil)
+                    }
+                    Button(L("Ayarlar…", "Settings…")) {
+                        NotificationCenter.default.post(name: .emberbitOpenSettings, object: nil)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Palette.text3)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 20, height: 20)
+                .help(L("Hızlı menü", "Quick menu"))
             }
-            .buttonStyle(.plain)
-            .help(L("Yeni Claude sohbeti başlat", "Start a new Claude chat"))
         }
         .frame(height: geo.notchHeight)
+        .onAppear { quiet.refresh() }
     }
 
     private var cycleHint: String {
@@ -363,46 +454,137 @@ struct ExpandedView: View {
     }
 }
 
-/// One tab per session; click to show it, double-click to jump to its terminal.
+/// Horizontally scrollable session tabs; click to show, double-click to open host app, hover × to close.
 struct SessionTabs: View {
     @ObservedObject var store: SessionStore
 
     var body: some View {
         let shownId = store.displayed?.id
-        let list = Array(store.tabs.prefix(5))
-        HStack(spacing: 6) {
-            ForEach(list) { s in
-                let selected = s.id == shownId
-                let hasPermission = store.permissions.contains { $0.sessionId == s.id }
-                HStack(spacing: 5) {
-                    MascotView(mood: s.activity.mood, pixel: 1, fps: 8)
-                    Text(s.name)
-                        .font(.system(size: 10.5, weight: selected ? .bold : .semibold, design: .rounded))
-                        .foregroundStyle(selected ? Palette.text : Palette.text2)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    AgentTag(agent: s.agent)
-                    TabBadge(activity: s.activity, hasPermission: hasPermission)
+        let list = store.tabs
+        let nameCounts = Dictionary(grouping: list, by: \.name).mapValues(\.count)
+        let mixedAgents = Set(list.map(\.agentKind)).count > 1
+        let showNav = list.count > 3
+
+        HStack(spacing: 4) {
+            if showNav {
+                navButton("chevron.left", step: -1, help: L("Önceki oturum", "Previous session"))
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(list) { s in
+                            let selected = s.id == shownId
+                            let hasPermission = store.permissions.contains { $0.sessionId == s.id }
+                            let duplicateName = (nameCounts[s.name] ?? 0) > 1
+                            let showTag = s.agentKind != .claude || (duplicateName && mixedAgents)
+                            SessionTabPill(
+                                session: s,
+                                selected: selected,
+                                hasPermission: hasPermission,
+                                showTag: showTag,
+                                onSelect: { withAnimation(.spring(response: 0.28)) { store.select(s.id) } },
+                                onOpen: { store.focusTerminal(for: s) },
+                                onClose: { withAnimation(.easeOut(duration: 0.2)) { store.remove(s.id) } }
+                            )
+                            .id(s.id)
+                        }
+                    }
+                    .padding(.vertical, 1)
                 }
-                .padding(.leading, 6)
-                .padding(.trailing, 8)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule().fill(selected ? Palette.orange.opacity(0.18) : Palette.card)
-                        .overlay(Capsule().stroke(selected ? Palette.orange.opacity(0.7) : .clear, lineWidth: 1))
-                )
-                .contentShape(Capsule())
-                .onTapGesture(count: 2) { store.focusTerminal(for: s) }
-                .onTapGesture { withAnimation(.spring(response: 0.3)) { store.select(s.id) } }
-                .help(L("Tıkla: göster · Çift tıkla: terminale git", "Click: show · Double-click: go to terminal"))
+                .onAppear {
+                    if let shownId { proxy.scrollTo(shownId, anchor: .center) }
+                }
+                .onChange(of: shownId) { _, id in
+                    guard let id else { return }
+                    withAnimation(.easeOut(duration: 0.22)) { proxy.scrollTo(id, anchor: .center) }
+                }
             }
-            if store.tabs.count > list.count {
-                Text("+\(store.tabs.count - list.count)")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.text3)
+            if showNav {
+                navButton("chevron.right", step: 1, help: L("Sonraki oturum", "Next session"))
             }
-            Spacer(minLength: 0)
         }
+    }
+
+    private func navButton(_ symbol: String, step: Int, help: String) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.28)) { _ = store.cycleSelection(step) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Palette.text3)
+                .frame(width: 18, height: 22)
+                .background(Capsule().fill(Color.white.opacity(0.06)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+private struct SessionTabPill: View {
+    let session: Session
+    let selected: Bool
+    let hasPermission: Bool
+    let showTag: Bool
+    let onSelect: () -> Void
+    let onOpen: () -> Void
+    let onClose: () -> Void
+    @State private var hover = false
+
+    private var canQuickClose: Bool { !session.activity.isWorking && !hasPermission }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(session.agentKind.tint)
+                .frame(width: 6, height: 6)
+            Text(session.name)
+                .font(.system(size: 10.5, weight: selected ? .bold : .semibold, design: .rounded))
+                .foregroundStyle(selected ? Palette.text : Palette.text2)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: 115, alignment: .leading)
+            if showTag {
+                Text(session.agentKind.shortTitle)
+                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(session.agentKind.tint)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(session.agentKind.tint.opacity(0.16)))
+                    .fixedSize()
+            }
+            if hover && canQuickClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 7.5, weight: .heavy))
+                        .foregroundStyle(Palette.text2)
+                        .frame(width: 13, height: 13)
+                        .background(Circle().fill(Color.white.opacity(0.14)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(L("Sekmeyi kapat", "Close tab"))
+            } else {
+                TabBadge(activity: session.activity, hasPermission: hasPermission)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.leading, 8)
+        .padding(.trailing, 7)
+        .padding(.vertical, 4.5)
+        .background(
+            Capsule().fill(selected ? session.agentKind.tint.opacity(0.16) : Palette.card)
+                .overlay(Capsule().stroke(selected ? session.agentKind.tint.opacity(0.65) : .clear, lineWidth: 1))
+        )
+        .contentShape(Capsule())
+        .onHover { hover = $0 }
+        .onTapGesture(count: 2, perform: onOpen)
+        .onTapGesture(perform: onSelect)
+        .contextMenu {
+            Button(session.openAppLabel, action: onOpen)
+            Button(L("Sekmeyi kapat", "Close tab"), role: .destructive, action: onClose)
+        }
+        .help(L("Tıkla: göster · Çift tıkla: \(session.targetAppName) aç", "Click: show · Double-click: open \(session.targetAppName)"))
     }
 }
 
@@ -425,15 +607,38 @@ struct TabBadge: View {
     }
 }
 
+/// Layout decisions for `SessionDetail` — pure and unit-tested to keep the island calm and focused.
+enum SessionDetailLayout {
+    /// Hide secondary progress / chat cards while a permission or question card needs the user's decision.
+    static func showSecondaryCards(hasPendingCard: Bool) -> Bool { !hasPendingCard }
+
+    /// Keep the finished summary (with copy & expand) visible while done or idle until the next prompt or dismiss.
+    static func showSummaryCard(activity: Activity, summary: String, hasPendingCard: Bool) -> Bool {
+        !hasPendingCard && !summary.isEmpty && (activity == .done || activity == .idle)
+    }
+
+    /// Merge the done summary and last reply into a single card when the summary card is shown.
+    static func showSeparateRecentChat(activity: Activity, summary: String, hasPendingCard: Bool) -> Bool {
+        guard !hasPendingCard else { return false }
+        return !showSummaryCard(activity: activity, summary: summary, hasPendingCard: hasPendingCard)
+    }
+}
+
 struct SessionDetail: View {
     let session: Session
     @ObservedObject var store: SessionStore
     @ObservedObject var ctl: NotchController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let pending = store.permissions(for: session.id)
+        let hasPendingCard = !pending.isEmpty
+        let showSecondary = SessionDetailLayout.showSecondaryCards(hasPendingCard: hasPendingCard)
+        let showSummary = SessionDetailLayout.showSummaryCard(activity: session.activity, summary: session.summary, hasPendingCard: hasPendingCard)
+        let showRecentChat = SessionDetailLayout.showSeparateRecentChat(activity: session.activity, summary: session.summary, hasPendingCard: hasPendingCard)
+
+        VStack(alignment: .leading, spacing: 11) {
             header
-            ForEach(store.permissions(for: session.id).prefix(1)) { p in
+            ForEach(pending.prefix(1)) { p in
                 Group {
                     if p.questions.isEmpty {
                         PermissionCard(permission: p, store: store)
@@ -443,26 +648,30 @@ struct SessionDetail: View {
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
-            if session.activity == .done, !session.summary.isEmpty {
-                SummaryCard(text: session.summary)
+            if showSummary {
+                SummaryCard(text: session.summary, rawText: session.lastMessage, turns: session.recentTurns)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if !session.todos.isEmpty {
-                TodoListView(todos: session.todos)
-            } else if !session.recent.isEmpty {
-                RecentListView(events: session.recent)
+            if showSecondary {
+                if !session.todos.isEmpty {
+                    TodoListView(todos: session.todos)
+                } else if !session.recent.isEmpty {
+                    RecentListView(events: session.recent)
+                }
             }
-            RecentChatCard(turns: session.recentTurns, showPreview: !(session.activity == .done && !session.summary.isEmpty))
-            if session.canQuickReply && store.permissions(for: session.id).isEmpty {
+            if showRecentChat {
+                RecentChatCard(turns: session.recentTurns, showPreview: true)
+            }
+            if session.canQuickReply && !hasPendingCard {
                 QuickReplyField(sessionId: session.id, store: store, ctl: ctl)
             }
-            if session.activity == .waitingInput || session.activity == .done || (session.activity == .needsPermission && store.permissions(for: session.id).isEmpty) {
+            if session.activity == .waitingInput || session.activity == .done || (session.activity == .needsPermission && !hasPendingCard) {
                 HStack {
                     Spacer()
                     if session.activity == .done {
                         NotchButton(title: L("Kapat", "Dismiss"), style: .subtle) { store.dismiss(session.id) }
                     }
-                    NotchButton(title: L("Terminale git", "Go to terminal"), icon: "arrow.up.forward.app", style: .primary) {
+                    NotchButton(title: session.openAppLabel, icon: "arrow.up.forward.app", style: .primary) {
                         store.focusTerminal(for: session)
                     }
                 }
@@ -471,13 +680,14 @@ struct SessionDetail: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let tint = session.agentKind.tint
+        return HStack(alignment: .center, spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(RadialGradient(colors: [Palette.orange.opacity(0.28), .clear], center: .center, startRadius: 2, endRadius: 46))
+                    .fill(RadialGradient(colors: [tint.opacity(0.24), .clear], center: .center, startRadius: 2, endRadius: 44))
                 MascotView(mood: session.activity.mood, pixel: 3.5)
             }
-            .frame(width: 76, height: 58)
+            .frame(width: 72, height: 54)
             .overlay(alignment: .bottom) { SubagentMascots(agents: session.activeSubagents).offset(y: 8) }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -505,28 +715,47 @@ struct SessionDetail: View {
                 }
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 3) {
-                if session.activity.isWorking {
-                    Button { store.dismiss(session.id) } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 8.5, weight: .heavy))
-                            .foregroundStyle(Palette.text3)
-                            .frame(width: 16, height: 16)
-                            .background(Circle().fill(Color.white.opacity(0.08)))
+            VStack(alignment: .trailing, spacing: 5) {
+                HStack(spacing: 6) {
+                    if let start = session.startedAt {
+                        ElapsedText(start: start, end: session.finishedAt)
                     }
-                    .buttonStyle(.plain)
-                    .help(L("Takılı kaldıysa: bu oturumu durdu olarak işaretle", "If it's stuck: mark this session as stopped"))
+                    if session.canInterrupt {
+                        Button { store.interrupt(session.id) } label: {
+                            Image(systemName: "stop.fill")
+                                .font(.system(size: 7.5, weight: .heavy))
+                                .foregroundStyle(Palette.red)
+                                .frame(width: 18, height: 18)
+                                .background(Circle().fill(Palette.red.opacity(0.16)))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("Görevi durdur (Ctrl+C / Esc)", "Interrupt task (Ctrl+C / Esc)"))
+                        .contextMenu {
+                            Button(L("Durdu olarak işaretle", "Mark as stopped")) { store.dismiss(session.id) }
+                        }
+                    } else if session.activity.isWorking {
+                        Button { store.dismiss(session.id) } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 8.5, weight: .heavy))
+                                .foregroundStyle(Palette.text3)
+                                .frame(width: 18, height: 18)
+                                .background(Circle().fill(Color.white.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("Takılı kaldıysa: bu oturumu durdu olarak işaretle", "If it's stuck: mark this session as stopped"))
+                    }
                 }
-                if let start = session.startedAt {
-                    ElapsedText(start: start, end: session.finishedAt)
-                }
-                if session.toolCount > 0 {
-                    Text(L("\(session.toolCount) adım", L10n.count(session.toolCount, "step")))
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(Palette.text3)
-                }
-                if session.contextTokens > 0 {
-                    ContextGauge(tokens: session.contextTokens, window: session.contextWindow)
+                if session.toolCount > 0 || session.contextTokens > 0 {
+                    HStack(spacing: 6) {
+                        if session.toolCount > 0 {
+                            Text(L("\(session.toolCount) adım", L10n.count(session.toolCount, "step")))
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(Palette.text3)
+                        }
+                        if session.contextTokens > 0 {
+                            ContextGauge(tokens: session.contextTokens, window: session.contextWindow)
+                        }
+                    }
                 }
             }
         }
@@ -535,24 +764,32 @@ struct SessionDetail: View {
 
 struct StatusPill: View {
     let activity: Activity
+
+    /// Only show a pill for high-signal states; working states are already described by `statusText` right below.
+    static func shouldShow(for activity: Activity) -> Bool {
+        switch activity {
+        case .waitingInput, .needsPermission, .done: return true
+        default: return false
+        }
+    }
+
     var body: some View {
-        let (label, color): (String, Color) = {
-            switch activity {
-            case .idle: return (L("boşta", "idle"), Palette.text3)
-            case .thinking, .compacting: return (L("düşünüyor", "thinking"), Palette.orangeLight)
-            case .reading, .searching, .web: return (L("araştırıyor", "researching"), Palette.orangeLight)
-            case .editing, .running, .delegating: return (L("çalışıyor", "working"), Palette.orange)
-            case .waitingInput: return (L("seni bekliyor", "waiting for you"), Palette.yellow)
-            case .needsPermission: return (L("onay lazım", "needs approval"), Palette.yellow)
-            case .done: return (L("bitti", "done"), Palette.green)
-            }
-        }()
-        Text(label)
-            .font(.system(size: 9.5, weight: .bold, design: .rounded))
-            .foregroundStyle(color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(color.opacity(0.16)))
+        if Self.shouldShow(for: activity) {
+            let (label, color): (String, Color) = {
+                switch activity {
+                case .waitingInput: return (L("seni bekliyor", "waiting for you"), Palette.yellow)
+                case .needsPermission: return (L("onay lazım", "needs approval"), Palette.yellow)
+                case .done: return (L("bitti", "done"), Palette.green)
+                default: return ("", Palette.text3)
+                }
+            }()
+            Text(label)
+                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(color.opacity(0.16)))
+        }
     }
 }
 
@@ -619,19 +856,15 @@ struct PermissionCard: View {
                     }
                 } else {
                     NotchButton(title: L("Reddet", "Deny"), style: .danger) { store.resolve(permission.id, .deny) }
+                        .help(L("Reddet (⌥⌘⌫)", "Deny (⌥⌘⌫)"))
                     NotchButton(title: "Terminal", icon: "arrow.up.forward.app", style: .subtle) { store.resolve(permission.id, .terminal) }
                     Spacer(minLength: 0)
                     if permission.canAlwaysAllow {
                         NotchButton(title: L("Hep izin ver", "Always allow"), style: .subtle) { store.resolve(permission.id, .allowAlways) }
                     }
                     NotchButton(title: L("İzin ver", "Allow"), icon: "checkmark", style: .primary) { store.resolve(permission.id, .allow) }
+                        .help(L("İzin ver (⌥⌘↩)", "Allow (⌥⌘↩)"))
                 }
-            }
-            if !permission.terminalOnly {
-                Text(L("⌥⌘↩ izin ver  ·  ⌥⌘⌫ reddet", "⌥⌘↩ allow  ·  ⌥⌘⌫ deny"))
-                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.text3)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(12)
@@ -814,8 +1047,8 @@ struct EmptyStateView: View {
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(Palette.text)
                 Text(installed
-                     ? (recent.map { L("Son iş: \($0.name) · \($0.statusText)", "Last task: \($0.name) · \($0.statusText)") } ?? store.todayLine ?? L("Claude Code'a bir görev ver, ilerlemeyi burada izle.", "Give Claude Code a task and watch the progress here."))
-                     : L("Claude Code olaylarını görebilmem için hook'ları kurmam lazım.", "I need to install the hooks to see Claude Code events."))
+                     ? (recent.map { L("Son iş: \($0.name) · \($0.statusText)", "Last task: \($0.name) · \($0.statusText)") } ?? store.todayLine ?? L("Claude Code, Codex, Gemini veya Antigravity'ye bir görev ver; ilerlemeyi burada izle.", "Give Claude Code, Codex, Gemini or Antigravity a task and watch progress here."))
+                     : L("Ajan olaylarını görebilmem için hook'ları kurmam lazım.", "I need to install hooks to see agent events."))
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.text2)
                     .lineLimit(2)
@@ -899,18 +1132,93 @@ struct DiffView: View {
 
 struct SummaryCard: View {
     let text: String
+    var rawText: String = ""
+    var turns: [ChatTurn] = []
+    @State private var expanded = false
+    @State private var showHistory = false
+
+    private var lastReply: ChatTurn? { turns.last { $0.role == .assistant } }
+    private var history: [ChatTurn] {
+        guard let last = lastReply, let i = turns.lastIndex(of: last) else { return turns }
+        return Array(turns[..<i])
+    }
+    private var fullText: String {
+        if let reply = lastReply { return reply.text }
+        return rawText.isEmpty ? text : rawText
+    }
+    private var canExpand: Bool { lastReply != nil || !rawText.isEmpty }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: "text.bubble.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Palette.green)
-                .padding(.top, 1)
-            Text(text)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Palette.text.opacity(0.85))
-                .lineLimit(4)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "checkmark.bubble.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.green)
+                    .padding(.top, 2)
+                if !expanded {
+                    Text(text)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Palette.text.opacity(0.88))
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            if canExpand { withAnimation(.spring(response: 0.3)) { expanded = true } }
+                        }
+                } else {
+                    Text(L("Tam yanıt", "Full reply"))
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.green)
+                        .padding(.top, 3)
+                    Spacer()
+                }
+                HStack(spacing: 4) {
+                    CopyTextButton(text: fullText)
+                    if canExpand {
+                        Button {
+                            withAnimation(.spring(response: 0.3)) { expanded.toggle() }
+                        } label: {
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(Palette.text2)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(Color.white.opacity(0.08)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(expanded ? L("Daralt", "Collapse") : L("Tam yanıtı ve geçmişi göster", "Show full reply and history"))
+                    }
+                }
+            }
+            if expanded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if showHistory {
+                            ForEach(history) { t in ChatTurnRow(turn: t) }
+                            Divider().overlay(Palette.text3.opacity(0.4))
+                        }
+                        Text(RecentChatCard.markdown(fullText))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Palette.text.opacity(0.88))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .frame(maxHeight: 170)
+                if !history.isEmpty {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { showHistory.toggle() }
+                    } label: {
+                        Label(showHistory ? L("Geçmişi gizle", "Hide history") : L("Kısa geçmiş (\(history.count))", "Recent history (\(history.count))"),
+                              systemImage: showHistory ? "chevron.up.circle" : "clock.arrow.circlepath")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.green)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .padding(11)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.green.opacity(0.08)))
@@ -969,7 +1277,7 @@ struct QuickReplyField: View {
     }
 
     private var placeholder: String {
-        (store.session(sessionId)?.activity.isWorking ?? false) ? L("Sıraya mesaj ekle…", "Queue a message…") : L("Claude'a yanıt yaz…", "Reply to Claude…")
+        store.session(sessionId)?.replyPlaceholder ?? L("Yanıt yaz…", "Write a reply…")
     }
 
     private func send() {
@@ -1201,19 +1509,48 @@ struct NewChatComposer: View {
     @ObservedObject var ctl: NotchController
     @State private var text = ""
     @State private var dir = ""
+    @State private var agent: AgentKind = .claude
     @State private var status: String?
     @FocusState private var focused: Bool
 
+    private var availableAgents: [AgentKind] {
+        var list: [AgentKind] = [.claude]
+        if AgentHookInstaller.codex.cliDetected || TerminalBackends.findExecutable("codex") != nil {
+            list.append(.codex)
+        }
+        if AgentHookInstaller.gemini.cliDetected || TerminalBackends.findExecutable("gemini") != nil {
+            list.append(.gemini)
+        }
+        return list
+    }
+
     var body: some View {
+        let agents = availableAgents
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "sparkles").foregroundStyle(Palette.orange)
+                Image(systemName: "sparkles").foregroundStyle(agent.tint)
                 Text(L("Yeni sohbet", "New chat"))
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
                     .fixedSize()
-                Spacer(minLength: 8)
+                if agents.count > 1 {
+                    HStack(spacing: 3) {
+                        ForEach(agents) { kind in
+                            let on = agent == kind
+                            Button { agent = kind } label: {
+                                Text(kind.shortTitle)
+                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(on ? .black : Palette.text2)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(on ? kind.tint : Color.white.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                Spacer(minLength: 6)
                 Menu {
                     ForEach(store.recentProjects, id: \.self) { p in
                         Button(Self.pretty(p)) { dir = p }
@@ -1230,7 +1567,7 @@ struct NewChatComposer: View {
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.visible)
-                .frame(maxWidth: 230, alignment: .trailing)
+                .frame(maxWidth: 165, alignment: .trailing)
                 .help(Self.pretty(currentDir))
             }
             if !ctl.attachments.isEmpty {
@@ -1238,7 +1575,7 @@ struct NewChatComposer: View {
             }
             HStack(spacing: 8) {
                 AttachButton(ctl: ctl) { focused = true }
-                TextField("", text: $text, prompt: Text(L("Claude'a ne yaptıralım?", "What should Claude do?")).foregroundStyle(Palette.text3))
+                TextField("", text: $text, prompt: Text(L("\(agent.shortTitle) için ne yaptıralım?", "What should \(agent.shortTitle) do?")).foregroundStyle(Palette.text3))
                     .textFieldStyle(.plain)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Palette.text)
@@ -1250,13 +1587,13 @@ struct NewChatComposer: View {
                         .font(.system(size: 11, weight: .heavy))
                         .foregroundStyle(.black)
                         .frame(width: 24, height: 24)
-                        .background(Circle().fill(Palette.orange))
+                        .background(Circle().fill(agent.tint))
                 }
                 .buttonStyle(.plain)
             }
             .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 5)
             .background(Capsule().fill(Color.white.opacity(0.07))
-                .overlay(Capsule().stroke(focused ? Palette.orange.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1)))
+                .overlay(Capsule().stroke(focused ? agent.tint.opacity(0.6) : Color.white.opacity(0.08), lineWidth: 1)))
             if let status {
                 Text(status).font(.system(size: 10.5)).foregroundStyle(Palette.text3)
             } else {
@@ -1265,9 +1602,10 @@ struct NewChatComposer: View {
             }
         }
         .padding(11)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.orange.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(agent.tint.opacity(0.08)))
         .onAppear {
             dir = store.recentProjects.first ?? ""
+            if let current = store.displayed?.agentKind, agents.contains(current) { agent = current }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true }
         }
     }
@@ -1297,7 +1635,7 @@ struct NewChatComposer: View {
     private func start() {
         let target = dir.isEmpty ? (store.recentProjects.first ?? FileManager.default.homeDirectoryForCurrentUser.path) : dir
         status = L("Başlatılıyor…", "Starting…")
-        store.startChat(prompt: ImageAttachments.compose(text, ctl.attachments), dir: target) { ok in
+        store.startChat(prompt: ImageAttachments.compose(text, ctl.attachments), dir: target, agent: agent) { ok in
             if ok {
                 text = ""
                 status = nil
@@ -1311,6 +1649,8 @@ struct NewChatComposer: View {
 
 extension Notification.Name {
     static let emberbitStartCompose = Notification.Name("emberbitStartCompose")
+    static let emberbitOpenSettings = Notification.Name("emberbitOpenSettings")
+    static let emberbitOpenStats = Notification.Name("emberbitOpenStats")
 }
 
 // MARK: - Image attachments

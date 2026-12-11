@@ -71,8 +71,8 @@ struct SettingsView: View {
                 }
                 Toggle(L("Boştayken üzerine gelince adayı aç", "Open the island on hover when idle"), isOn: $hoverRevealIdle)
                 Picker(L("Çalışırken gösterilen fiiller", "Verbs shown while working"), selection: $spinnerLanguage) {
-                    Text(L("İngilizce (Levitating…)", "English (Levitating…)")).tag("en")
-                    Text(L("Türkçe (Demleniyor…)", "Turkish (Demleniyor…)")).tag("tr")
+                    Text(L("İngilizce (Forging…)", "English (Forging…)")).tag("en")
+                    Text(L("Türkçe (Közleniyor…)", "Turkish (Közleniyor…)")).tag("tr")
                 }
             }
             Section(L("Ses ve bildirim", "Sound & notifications")) {

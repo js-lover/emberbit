@@ -175,13 +175,11 @@ enum MascotRenderer {
             pose.lean = (f / 4) % 3 == 0 ? 1 : 0
             pose.glowUp = (f / 3) % 2 == 0
             pose.eyes = .focused
-            pose.eyeDy = 1
 
         case .reading:
             pose.tips = slowTips[(f / 7) % slowTips.count]
             pose.glowUp = (f / 12) % 2 == 0
             pose.eyeDx = [-1, -1, 0, 0, 1, 1, 1, 0][(f / 3) % 8]
-            pose.eyeDy = 1
             if f % 64 < 2 { pose.eyes = .closed }
 
         case .searching:
@@ -274,19 +272,28 @@ enum MascotRenderer {
             }
         }
 
-        // --- waving tendril on the right side
+        // --- waving arm on the right side (stubby flame hand pivoting up/down from shoulder)
         if pose.arm >= 0 {
             let ax = bx + 10
-            px(ax, 8, 1, 2, h.base)
             if pose.arm == 0 {
-                px(ax + 1, 7, 1, 2, h.base); px(ax + 2, 5, 1, 2, h.core); px(ax + 2, 4, 1, 1, h.glow)
+                // raised up beside the face
+                px(ax, 6, 1, 2, h.base)
+                px(ax + 1, 7, 1, 1, h.base)
+                px(ax + 1, 6, 2, 1, h.core)
+                px(ax + 2, 5, 1, 1, h.core)
+                px(ax + 1, 5, 1, 1, h.glow)
             } else {
-                px(ax + 1, 7, 1, 2, h.base); px(ax + 2, 6, 1, 1, h.core); px(ax + 3, 5, 1, 1, h.glow)
+                // lowered out horizontally from the shoulder
+                px(ax, 7, 1, 2, h.base)
+                px(ax + 1, 8, 1, 1, h.base)
+                px(ax + 1, 7, 1, 1, h.core)
+                px(ax + 2, 8, 1, 1, h.core)
+                px(ax + 2, 7, 1, 1, h.glow)
             }
         }
 
         // --- eyes
-        let ey = 7 + pose.eyeDy
+        let ey = 8 + pose.eyeDy
         for (i, exBase) in [bx + 2, bx + 6].enumerated() {
             let ex = exBase + pose.eyeDx
             switch pose.eyes {
@@ -302,7 +309,10 @@ enum MascotRenderer {
                 px(ex, ey + 1, 2, 1, eyeColor)
             case .happy:
                 let cx = i == 0 ? bx + 2 : bx + 7
-                px(cx - 1, ey + 1, 1, 1, eyeColor); px(cx, ey, 1, 1, eyeColor); px(cx + 1, ey + 1, 1, 1, eyeColor)
+                px(cx, ey - 1, 1, 1, eyeColor)
+                px(cx - 1, ey, 3, 1, eyeColor)
+                px(cx - 1, ey + 1, 1, 1, eyeColor)
+                px(cx + 1, ey + 1, 1, 1, eyeColor)
             }
         }
 
@@ -328,8 +338,7 @@ enum MascotRenderer {
             if f % 7 == 0 { px(2, 4, 1, 1, sparkC) }
             if f % 9 == 4 { px(15, 6, 1, 1, sparkA) }
         case .reading:
-            // a faint ember glint passing by while the eyes scan
-            if (f / 3) % 8 == 7 { px(bx + 4, 10, 1, 1, h.hot) }
+            break
         case .searching:
             // a scout spark circling the flame
             let path = [(15, 9), (16, 7), (16, 5), (15, 3), (13, 1), (10, 0), (7, 0), (4, 1), (2, 3), (1, 5), (1, 7), (2, 9)]
@@ -366,23 +375,25 @@ enum MascotRenderer {
     static func statusIcon() -> NSImage {
         let p: CGFloat = 1.25
         let map = [
-            "........X.....",
-            ".......XX.....",
-            "...X...XXX....",
-            "...XX.XXXX..X.",
-            "..XXXXXXXXXXX.",
-            "..XXXXXXXXXXX.",
-            "..XX..XXX..XX.",
-            "..XX..XXX..XX.",
-            "..XXXXXXXXXXX.",
-            "...XXXXXXXXX..",
-            ".....XXXXX....",
+            "......X....",
+            ".....XX....",
+            ".X...XXX...",
+            ".XX.XXXX..X",
+            "XXXXXXXXXXX",
+            "XXXXXXXXXXX",
+            "XX..XXX..XX",
+            "XX..XXX..XX",
+            "XXXXXXXXXXX",
+            ".XXXXXXXXX.",
+            "...XXXXX...",
         ]
+        let ox = ((18 - CGFloat(map[0].count) * p) / 2).rounded()
+        let oy = ((14 - CGFloat(map.count) * p) / 2).rounded()
         let img = NSImage(size: NSSize(width: 18, height: 14), flipped: true) { _ in
             NSColor.black.setFill()
             for (r, row) in map.enumerated() {
                 for (c, ch) in row.enumerated() where ch == "X" {
-                    NSBezierPath(rect: NSRect(x: CGFloat(c) * p, y: CGFloat(r) * p, width: p, height: p)).fill()
+                    NSBezierPath(rect: NSRect(x: ox + CGFloat(c) * p, y: oy + CGFloat(r) * p, width: p, height: p)).fill()
                 }
             }
             return true

@@ -148,8 +148,18 @@ final class UsageLimits: ObservableObject {
         percent >= 90 ? Color(red: 1, green: 0.42, blue: 0.40) : percent >= 70 ? Palette.orangeLight : Palette.text2
     }
 
+    /// Show Claude plan usage only when enabled, loaded, and the focused session uses Claude (or idle).
+    nonisolated static func shouldShowChip(enabled: Bool, hasData: Bool, agent: AgentKind?) -> Bool {
+        enabled && hasData && (agent ?? .claude).hasPlanLimits
+    }
+
+    var hasData: Bool { fiveHour != nil || sevenDay != nil }
+
     var tooltip: String {
         var lines: [String] = []
+        if hasData {
+            lines.append(L("Claude plan limitleri", "Claude plan limits"))
+        }
         if let f = fiveHour {
             lines.append(L("5 saatlik: %\(Int(f.percent.rounded()))", "5-hour: \(Int(f.percent.rounded()))%") + (Self.until(f.resetsAt).map { L(" · \($0) sonra sıfırlanır", " · resets in \($0)") } ?? ""))
         }
@@ -161,15 +171,16 @@ final class UsageLimits: ObservableObject {
     }
 }
 
-/// "5s %23  7g %41" chip for the expanded island's top bar.
+/// "5s %23  7g %41" chip for the expanded island's top bar (Claude plan limits).
 struct UsageChip: View {
     @ObservedObject var limits = UsageLimits.shared
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             if let f = limits.fiveHour { item(L("5s", "5h"), f.percent) }
             if let s = limits.sevenDay { item(L("7g", "7d"), s.percent) }
         }
+        .fixedSize()
         .help(limits.tooltip)
     }
 

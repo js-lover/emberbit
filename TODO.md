@@ -62,9 +62,9 @@
 - [x] 41. Sürüm 1.0.0, LICENSE dosyası, git init + .gitignore (.build, build, dist)
 - [x] 42. Gizlilik/güvenlik metni: Keychain okuma, ağ istekleri (yalnızca api.anthropic.com, ntfy, güncelleme), otomatik onay uyarısı, resmî olmayan endpoint notu
 ### D. İmza ve paketleme
-- [ ] 43. Developer ID Application sertifikası oluştur, keychain'e kur
-- [ ] 44. notarytool profili: xcrun notarytool store-credentials emberbit
-- [ ] 45. Sparkle anahtarı (generate_keys), SUPublicEDKey + SUFeedURL (GitHub Pages) doldur
+- [x] 43. Developer ID Application sertifikası oluştur, keychain'e kur
+- [x] 44. notarytool profili: xcrun notarytool store-credentials emberbit
+- [x] 45. Sparkle anahtarı (generate_keys), SUPublicEDKey + SUFeedURL (GitHub Pages) doldur
 - [ ] 46. release.sh ile imzalı + notarize DMG + appcast.xml üret; temiz bir Mac/kullanıcıda kurulum testi (Gatekeeper uyarısı yok mu?)
 ### E. Yayın
 - [x] 47. GitHub deposu: İngilizce README, ekran görüntüleri, demo GIF, kurulum adımları

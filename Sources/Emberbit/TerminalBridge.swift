@@ -68,6 +68,55 @@ enum TerminalBridge {
         }
     }
 
+    /// All open tab TTYs in Terminal.app / iTerm2.
+    /// Returns an empty set when the app isn't running, or `nil` when AppleScript fails (e.g. no Automation permission).
+    static func openTTYs(bundle: String, completion: @escaping (Set<String>?) -> Void) {
+        guard supports(bundle: bundle) else { completion(nil); return }
+        if NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty {
+            completion([])
+            return
+        }
+        let src: String
+        switch bundle {
+        case terminal:
+            src = """
+            tell application "Terminal"
+                set out to ""
+                repeat with w in windows
+                    repeat with tb in tabs of w
+                        set out to out & (tty of tb) & linefeed
+                    end repeat
+                end repeat
+                return out
+            end tell
+            """
+        case iterm:
+            src = """
+            tell application "iTerm2"
+                set out to ""
+                repeat with w in windows
+                    repeat with tb in tabs of w
+                        repeat with s in sessions of tb
+                            set out to out & (tty of s) & linefeed
+                        end repeat
+                    end repeat
+                end repeat
+                return out
+            end tell
+            """
+        default:
+            completion(nil); return
+        }
+        queue.async {
+            var err: NSDictionary?
+            let raw = NSAppleScript(source: src)?.executeAndReturnError(&err).stringValue
+            let parsed: Set<String>? = err == nil
+                ? Set((raw ?? "").split(separator: "\n").compactMap { normalize(tty: String($0)) })
+                : nil
+            DispatchQueue.main.async { completion(parsed) }
+        }
+    }
+
     /// tty of the tab the user is looking at in that terminal's front window (nil if unknown).
     static func frontTTY(bundle: String, completion: @escaping (String?) -> Void) {
         let src: String
@@ -150,12 +199,36 @@ enum TerminalBridge {
         run(src, completion: completion)
     }
 
-    /// Opens a new Terminal / iTerm window in `dir` and starts `claude` (with an optional first prompt).
-    static func startChat(prompt: String, dir: String, bundle: String, completion: @escaping (Bool) -> Void) {
+    /// AppleScript action for interrupting a running turn in Terminal.app or iTerm2.
+    /// Terminal.app's `do script` always appends LF (`\n`), which turns ESC+LF into Meta+Enter in Node readline;
+    /// sending Ctrl+C (`character id 3`) interrupts cleanly in both raw-mode TUIs and foreground shell tools.
+    /// iTerm2 supports `newline no`, so it receives a clean standalone Escape (`character id 27`).
+    static func interruptAction(bundle: String) -> String? {
+        switch bundle {
+        case terminal: return "do script (character id 3) in tb"
+        case iterm: return "tell s to write text (character id 27) newline no"
+        default: return nil
+        }
+    }
+
+    /// Interrupts a running turn in the session's tab without killing the CLI.
+    static func interrupt(bundle: String, tty: String, completion: @escaping (Bool) -> Void) {
+        guard let action = interruptAction(bundle: bundle),
+              let src = script(bundle: bundle, tty: tty, action: action) else { completion(false); return }
+        run(src, completion: completion)
+    }
+
+    /// Builds the shell command used to start a new chat in `dir` with the chosen CLI agent.
+    static func launchCommand(prompt: String, dir: String, agent: AgentKind = .claude) -> String {
         func sq(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         let p = prompt.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        let cmd = "cd \(sq(dir)) && claude" + (p.isEmpty ? "" : " \(sq(p))")
-        let c = esc(cmd)
+        let cli = agent.cliCommand ?? "claude"
+        return "cd \(sq(dir)) && \(cli)" + (p.isEmpty ? "" : " \(sq(p))")
+    }
+
+    /// Opens a new Terminal / iTerm window in `dir` and starts the chosen CLI agent (with an optional first prompt).
+    static func startChat(prompt: String, dir: String, bundle: String, agent: AgentKind = .claude, completion: @escaping (Bool) -> Void) {
+        let c = esc(launchCommand(prompt: prompt, dir: dir, agent: agent))
         let src: String
         if bundle == iterm {
             src = """

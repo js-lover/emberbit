@@ -58,6 +58,8 @@ struct Session: Identifiable, Equatable {
     var transcriptPath: String?
     var transcriptSize: UInt64 = 0
     var summary: String = ""
+    /// Un-truncated raw assistant message from the last Stop event (for full Markdown & copy).
+    var lastMessage: String = ""
     var tty: String?
     var termEnv = TermEnv()
     var contextTokens = 0
@@ -68,8 +70,9 @@ struct Session: Identifiable, Equatable {
     var recentTurns: [ChatTurn] = []
     var subagentTracker = SubagentTracker()
     var activeSubagents: [ActiveSubagent] { subagentTracker.active }
-    /// "claude", "codex" or "gemini" (see AgentEvents).
+    /// "claude", "codex", "gemini" or "antigravity" (see AgentEvents).
     var agent = "claude"
+    var agentKind: AgentKind { AgentKind(header: agent) }
 
     /// Best guess of the context window: 1M when the model says so or usage already passed 200k.
     var contextWindow: Int { (model.contains("[1m]") || contextTokens > 200_000) ? 1_000_000 : 200_000 }
@@ -77,6 +80,20 @@ struct Session: Identifiable, Equatable {
     var termBundle: String? { TerminalFocus.bundleId(for: termApp) }
     var termTarget: TerminalTarget { TerminalTarget(bundle: termBundle, tty: tty, env: termEnv) }
     var canQuickReply: Bool { TerminalBackends.caps(for: termTarget).canSend }
+    var canInterrupt: Bool { activity.isWorking && canQuickReply }
+
+    /// Human-readable host app name ("Terminal", "iTerm", "Ghostty", "Antigravity", "VS Code", ...).
+    var targetAppName: String { TerminalFocus.displayName(for: termApp, agent: agent) }
+
+    /// Action label for jumping to the host app ("Terminal aç" / "Open Terminal", "Antigravity aç" / "Open Antigravity").
+    var openAppLabel: String { L("\(targetAppName) aç", "Open \(targetAppName)") }
+
+    /// Context-aware placeholder for the quick-reply input field.
+    var replyPlaceholder: String {
+        activity.isWorking
+            ? L("Sıraya mesaj ekle…", "Queue a message…")
+            : L("\(agentKind.shortTitle) için yanıt yaz…", "Reply to \(agentKind.shortTitle)…")
+    }
 
     var name: String {
         let n = URL(fileURLWithPath: cwd).lastPathComponent
@@ -152,6 +169,10 @@ final class SessionStore: ObservableObject {
     var frontTTY: (String, @escaping (String?) -> Void) -> Void = { TerminalBridge.frontTTY(bundle: $0, completion: $1) }
     /// Front-pane check for tmux / kitty / WezTerm / Ghostty (nil = unknown).
     var isFrontTarget: (TerminalTarget, @escaping (Bool?) -> Void) -> Void = { TerminalBackends.isFront($0, completion: $1) }
+    /// Seam for tests: sends an interrupt (Esc / Ctrl+C) to a session's terminal.
+    var interruptTarget: (TerminalTarget, @escaping (Bool) -> Void) -> Void = { TerminalBackends.interrupt($0, completion: $1) }
+    /// Seam for tests: returns currently open TTYs in Terminal.app / iTerm2 (nil = unknown).
+    var openTTYs: (String, @escaping (Set<String>?) -> Void) -> Void = { TerminalBridge.openTTYs(bundle: $0, completion: $1) }
 
     /// (title, body, sessionId) — AppDelegate decides whether to show a system notification.
     var onNotify: ((String, String, String) -> Void)?
@@ -163,6 +184,8 @@ final class SessionStore: ObservableObject {
     /// Terminal-screen probe state per session: consecutive "not running" readings, probe in flight.
     private var probeMisses: [String: Int] = [:]
     private var probing: Set<String> = []
+    private var checkingOpenTTYs: Set<String> = []
+    private var lastOpenTTYCheck = Date.distantPast
     private let transcripts = TranscriptReaders()
 
     private var handOffChecking: Set<UUID> = []
@@ -226,6 +249,25 @@ final class SessionStore: ObservableObject {
             if urgentElsewhere == nil || s.activity.isAttention || permissions.contains(where: { $0.sessionId == id }) { return s }
         }
         return primary
+    }
+
+    /// What the compact notch shows: follows `displayed` if active, otherwise falls back to `primary`
+    /// so a sleeping idle mascot never stays on screen while another session is working.
+    var compactDisplayed: Session? {
+        if let d = displayed, d.activity != .idle || permissions.contains(where: { $0.sessionId == d.id }) {
+            return d
+        }
+        return primary
+    }
+
+    /// Releases a manual tab selection when that tab is idle and another session is actively running.
+    func releaseIdleSelectionIfAnotherActive() {
+        guard let id = selectedId,
+              let s = sessions[id],
+              s.activity == .idle,
+              !permissions.contains(where: { $0.sessionId == id }),
+              let top = primary, top.id != id, top.activity != .idle else { return }
+        selectedId = nil
     }
 
     /// Tab order: stable, by when each session first appeared (so tabs don't jump around).
@@ -295,8 +337,15 @@ final class SessionStore: ObservableObject {
             s.recent = []
             s.toolCount = 0
             s.summary = ""
+            s.lastMessage = ""
             s.subagents = 0
             if s.todos.allSatisfy({ $0.status == "completed" }) { s.todos = [] }
+            // If the user previously left selection on an idle session, follow the newly active one.
+            if let sel = selectedId, sel != sid,
+               let cur = sessions[sel], cur.activity == .idle,
+               !permissions.contains(where: { $0.sessionId == sel }) {
+                selectedId = nil
+            }
 
         case "PreToolUse":
             let tool = json["tool_name"] as? String ?? "?"
@@ -331,18 +380,38 @@ final class SessionStore: ObservableObject {
             }
 
         case "PostToolUse", "PostToolUseFailure":
-            if json["tool_name"] as? String == "TaskCreate",
+            let postTool = json["tool_name"] as? String ?? ""
+            let postInput = json["tool_input"] as? [String: Any] ?? [:]
+            if postTool == "TaskCreate",
                let resp = json["tool_response"] as? [String: Any],
                let task = resp["task"] as? [String: Any], let tid = task["id"].map({ "\($0)" }) {
-                let input = json["tool_input"] as? [String: Any] ?? [:]
-                let subject = task["subject"] as? String ?? input["subject"] as? String ?? ""
+                let subject = task["subject"] as? String ?? postInput["subject"] as? String ?? ""
                 if !s.todos.contains(where: { $0.id == tid }) {
                     s.todos.append(TodoItem(id: tid, content: subject,
-                                            activeForm: input["activeForm"] as? String ?? subject,
+                                            activeForm: postInput["activeForm"] as? String ?? subject,
                                             status: "pending"))
                 }
             }
-            let postTool = json["tool_name"] as? String ?? ""
+            // Observer-only agents (Antigravity omits PreToolUse so it never alters tool permissions)
+            // report completed tools and plan steps on PostToolUse instead.
+            if s.agent == AgentKind.antigravity.rawValue, !postTool.isEmpty {
+                let d = ToolDescriber.describe(tool: postTool, input: postInput)
+                if s.startedAt == nil { s.startedAt = Date() }
+                s.toolCount += 1
+                if !ToolDescriber.planTools.contains(postTool) {
+                    statsFor(sid)?.recordTool(postTool)
+                    s.recent.insert(ToolEvent(icon: d.icon, text: d.text, date: Date()), at: 0)
+                    if s.recent.count > 4 { s.recent.removeLast(s.recent.count - 4) }
+                }
+                if postTool == "TodoWrite", let todos = postInput["todos"] as? [[String: Any]] {
+                    s.todos = todos.enumerated().map { i, t in
+                        TodoItem(id: "\(i)",
+                                 content: t["content"] as? String ?? "",
+                                 activeForm: t["activeForm"] as? String ?? (t["content"] as? String ?? ""),
+                                 status: t["status"] as? String ?? "pending")
+                    }
+                }
+            }
             if postTool == "Task" || postTool == "Agent" { s.subagents = max(0, s.subagents - 1) }
             if !permissions.contains(where: { $0.sessionId == sid }) {
                 if s.subagents > 0 {
@@ -391,7 +460,9 @@ final class SessionStore: ObservableObject {
             s.finishedAt = Date()
             s.statusText = L("Görev tamamlandı", "Task completed")
             s.subagents = 0
-            s.summary = Self.cleanSummary(json["last_assistant_message"] as? String ?? "")
+            let rawMessage = (json["last_assistant_message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            s.lastMessage = rawMessage
+            s.summary = Self.cleanSummary(rawMessage)
             dropPermissions(for: sid)
             celebration += 1
             statsFor(sid)?.recordTask(duration: s.startedAt.map { Date().timeIntervalSince($0) }, project: s.name)
@@ -626,9 +697,24 @@ final class SessionStore: ObservableObject {
         return b ?? TerminalBridge.terminal
     }
 
-    func startChat(prompt: String, dir: String, completion: @escaping (Bool) -> Void) {
+    func startChat(prompt: String, dir: String, agent: AgentKind = .claude, completion: @escaping (Bool) -> Void) {
         rememberProject(dir)
-        TerminalBridge.startChat(prompt: prompt, dir: dir, bundle: preferredTerminal, completion: completion)
+        TerminalBridge.startChat(prompt: prompt, dir: dir, bundle: preferredTerminal, agent: agent, completion: completion)
+    }
+
+    /// Sends Escape to interrupt a running terminal-backed session.
+    func interrupt(_ id: String) {
+        guard let s = sessions[id], s.canInterrupt else { return }
+        interruptTarget(s.termTarget) { [weak self] ok in
+            guard let self, var cur = self.sessions[id] else { return }
+            if ok {
+                cur.statusText = L("Durdurma gönderildi…", "Interrupt sent…")
+                cur.lastUpdate = Date()
+            } else {
+                cur.statusText = L("Durdurulamadı — Otomasyon iznini kontrol et", "Couldn't interrupt — check Automation permission")
+            }
+            self.sessions[id] = cur
+        }
     }
 
     func sendReply(_ text: String, to id: String) {
@@ -652,7 +738,69 @@ final class SessionStore: ObservableObject {
         guard var s = sessions[id] else { return }
         if s.activity.isWorking { s.statusText = L("Durduruldu", "Stopped"); s.finishedAt = Date() }
         s.activity = .idle
+        s.summary = ""
+        s.lastMessage = ""
         sessions[id] = s
+    }
+
+    /// Removes a session tab completely (used by tab close, demo reset, and closed-terminal pruning).
+    func remove(_ id: String) {
+        sessions[id] = nil
+        if selectedId == id { selectedId = nil }
+        dropPermissions(for: id)
+    }
+
+    /// Removes all idle sessions that have no pending permission cards.
+    func clearIdle() {
+        let removable = sessions.values.filter { s in
+            s.activity == .idle && !permissions.contains { $0.sessionId == s.id }
+        }.map(\.id)
+        for id in removable { remove(id) }
+    }
+
+    /// Removes any previous demo sessions before starting a fresh demo.
+    func clearDemos() {
+        for id in Array(sessions.keys) where id.hasPrefix("demo-") { remove(id) }
+    }
+
+    /// Whether there is at least one idle session that can be cleared.
+    var hasIdleSessions: Bool {
+        sessions.values.contains { s in s.activity == .idle && !permissions.contains { $0.sessionId == s.id } }
+    }
+
+    /// Pure age threshold for forgetting silent sessions without a SessionEnd hook.
+    nonisolated static func staleTimeout(for session: Session) -> TimeInterval {
+        if session.id.hasPrefix("demo-") { return 45 }
+        return session.activity == .idle ? 60 * 15 : 60 * 60
+    }
+
+    /// Removes sessions for `bundle` whose terminal tab TTY is no longer present in `liveTTYs`.
+    func pruneClosedTabs(bundle: String, liveTTYs: Set<String>, now: Date = Date()) {
+        for (id, s) in sessions {
+            guard s.termBundle == bundle, let tty = s.tty, !liveTTYs.contains(tty),
+                  now.timeIntervalSince(s.createdAt) > 10,
+                  !permissions.contains(where: { $0.sessionId == id }) else { continue }
+            remove(id)
+        }
+    }
+
+    private func checkClosedTerminals(now: Date) {
+        guard now.timeIntervalSince(lastOpenTTYCheck) >= 8 else { return }
+        let bundles = Set(sessions.values.compactMap { s -> String? in
+            guard let b = s.termBundle, s.tty != nil, TerminalBridge.supports(bundle: b) else { return nil }
+            return b
+        })
+        guard !bundles.isEmpty else { return }
+        lastOpenTTYCheck = now
+        for bundle in bundles where !checkingOpenTTYs.contains(bundle) {
+            checkingOpenTTYs.insert(bundle)
+            openTTYs(bundle) { [weak self] live in
+                guard let self else { return }
+                self.checkingOpenTTYs.remove(bundle)
+                guard let live else { return }
+                self.pruneClosedTabs(bundle: bundle, liveTTYs: live)
+            }
+        }
     }
 
     private func tick() {
@@ -688,11 +836,13 @@ final class SessionStore: ObservableObject {
                  !permissions.contains(where: { $0.sessionId == id })) {
                 sessions[id]?.activity = .idle
             }
-            // Forget sessions that went silent for a long time (closed terminals without SessionEnd).
-            if now.timeIntervalSince(s.lastUpdate) > 60 * 60 * 3, !permissions.contains(where: { $0.sessionId == id }) {
-                sessions[id] = nil
+            // Forget sessions that went silent (closed terminals/demos without SessionEnd).
+            if now.timeIntervalSince(s.lastUpdate) > Self.staleTimeout(for: s),
+               !permissions.contains(where: { $0.sessionId == id }) {
+                remove(id)
             }
         }
+        checkClosedTerminals(now: now)
         transcripts.retain(Set(sessions.values.compactMap(\.transcriptPath)))
     }
 
@@ -907,9 +1057,37 @@ enum TerminalFocus {
         "zed": "dev.zed.Zed",
     ]
 
+    static let appDisplayNames: [String: String] = [
+        "com.apple.Terminal": "Terminal",
+        "com.googlecode.iterm2": "iTerm",
+        "com.microsoft.VSCode": "VS Code",
+        "com.mitchellh.ghostty": "Ghostty",
+        "dev.warp.Warp-Stable": "Warp",
+        "com.github.wez.wezterm": "WezTerm",
+        "co.zeit.hyper": "Hyper",
+        "org.tabby": "Tabby",
+        "net.kovidgoyal.kitty": "kitty",
+        "dev.zed.Zed": "Zed",
+        "com.google.antigravity": "Antigravity",
+        "com.todesktop.230313mzl4w4u92": "Cursor",
+    ]
+
     static func bundleId(for hint: String?) -> String? {
         guard let hint, !hint.isEmpty else { return nil }
         return termProgramMap[hint] ?? (hint.contains(".") ? hint : nil)
+    }
+
+    /// Display name for the app hosting a session ("Terminal", "iTerm", "Antigravity", "VS Code", ...).
+    static func displayName(for hint: String?, agent: String = "claude") -> String {
+        if let id = bundleId(for: hint) {
+            if let known = appDisplayNames[id] { return known }
+            if id.lowercased().contains("antigravity") { return "Antigravity" }
+            if id.lowercased().contains("cursor") { return "Cursor" }
+        }
+        if let hint, !hint.isEmpty, !hint.contains(".") {
+            if hint.lowercased().contains("antigravity") { return "Antigravity" }
+        }
+        return AgentKind(header: agent) == .antigravity ? "Antigravity" : "Terminal"
     }
 
     /// The app to bring forward for a session — only the one it actually runs in, never a guess.

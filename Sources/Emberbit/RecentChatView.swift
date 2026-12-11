@@ -1,4 +1,33 @@
+import AppKit
 import SwiftUI
+
+/// Small copy button that copies text to the clipboard and flashes a checkmark.
+struct CopyTextButton: View {
+    let text: String
+    @State private var copied = false
+    @State private var hover = false
+
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            withAnimation(.easeOut(duration: 0.15)) { copied = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                withAnimation(.easeOut(duration: 0.2)) { copied = false }
+            }
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(copied ? Palette.green : (hover ? Palette.text : Palette.text2))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.white.opacity(copied ? 0.16 : (hover ? 0.14 : 0.08))))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(copied ? L("Kopyalandı", "Copied") : L("Yanıtı kopyala", "Copy reply"))
+    }
+}
 
 /// L("Son yanıt", "Last reply"): last assistant reply (markdown) with a disclosure for the short chat history.
 struct RecentChatCard: View {
@@ -22,25 +51,28 @@ struct RecentChatCard: View {
     var body: some View {
         if let reply = lastReply {
             VStack(alignment: .leading, spacing: 7) {
-                Button {
-                    withAnimation(.spring(response: 0.3)) { expanded.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "text.bubble")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Palette.orangeLight)
-                        Text(L("Son yanıt", "Last reply"))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.text2)
-                        Spacer()
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Palette.text3)
+                HStack(spacing: 6) {
+                    Button {
+                        withAnimation(.spring(response: 0.3)) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "text.bubble")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(Palette.orangeLight)
+                            Text(L("Son yanıt", "Last reply"))
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundStyle(Palette.text2)
+                            Spacer()
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(Palette.text3)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .help(expanded ? L("Daralt", "Collapse") : L("Tamamını ve kısa geçmişi göster", "Show all and recent history"))
+                    CopyTextButton(text: reply.text)
                 }
-                .buttonStyle(.plain)
-                .help(expanded ? L("Daralt", "Collapse") : L("Tamamını ve kısa geçmişi göster", "Show all and recent history"))
 
                 if expanded {
                     ScrollView {
@@ -86,7 +118,7 @@ struct RecentChatCard: View {
     }
 }
 
-private struct ChatTurnRow: View {
+struct ChatTurnRow: View {
     let turn: ChatTurn
     var body: some View {
         HStack(alignment: .top, spacing: 7) {
