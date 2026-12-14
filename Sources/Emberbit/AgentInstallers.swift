@@ -13,8 +13,9 @@ import SwiftUI
 /// - Gemini CLI: `~/.gemini/settings.json` → `"hooks"` (timeouts in milliseconds). Display only:
 ///   Gemini has no permission-request hook, BeforeTool can only block or rewrite.
 /// - Antigravity (Desktop / IDE / CLI): `~/.gemini/config/hooks.json` → top-level `"emberbit"`
-///   named hook (timeouts in seconds, camelCase protojson payloads, `{}` stdout). Display only:
-///   approvals stay in Antigravity so Emberbit never alters its permission policy.
+///   named hook (timeouts in seconds, camelCase protojson payloads, `{}` stdout). Observer-only:
+///   `PreToolUse` is omitted because Antigravity requires an explicit allow/deny/ask decision
+///   (empty `{}` denies tool calls) and has no passive passthrough mode. Approvals stay in Antigravity.
 struct AgentHookInstaller {
     enum Schema {
         /// `{"hooks": {"Event": [{"matcher": ..., "hooks": [...]}]}}` (Codex, Gemini).
@@ -84,7 +85,7 @@ struct AgentHookInstaller {
 
     private var header: String {
         if schema == .namedHook {
-            return "-H \"X-Emberbit-Agent: \(agent.rawValue)\" -H \"X-Emberbit-Term: ${__CFBundleIdentifier:-${TERM_PROGRAM:-com.google.antigravity}}\""
+            return "-H \"X-Emberbit-Agent: \(agent.rawValue)\" -H \"X-Emberbit-Term: ${__CFBundleIdentifier:-${TERM_PROGRAM:-com.google.antigravity}}\" -H \"X-Emberbit-TTY: $(ps -o tty= -p $PPID 2>/dev/null)\" -H \"X-Emberbit-Env: tmux=$TMUX_PANE;tmuxsock=${TMUX%%,*};kitty=$KITTY_WINDOW_ID;kittysock=$KITTY_LISTEN_ON;wez=$WEZTERM_PANE;wezsock=$WEZTERM_UNIX_SOCKET\""
         }
         return "-H \"X-Emberbit-Agent: \(agent.rawValue)\" \(HookInstaller.termHeader)"
     }
@@ -106,6 +107,23 @@ struct AgentHookInstaller {
     func isLegacy() -> Bool {
         guard let s = try? String(contentsOf: fileURL, encoding: .utf8) else { return false }
         return HookInstaller.hasLegacy(s)
+    }
+
+    /// Installed hooks are missing newer events/headers or contain an unwanted Antigravity PreToolUse entry.
+    func isOutdated() -> Bool {
+        guard let s = try? String(contentsOf: fileURL, encoding: .utf8) else { return false }
+        if HookInstaller.hasLegacy(s) { return true }
+        guard s.contains("/emberbit/") else { return false }
+        switch agent {
+        case .antigravity:
+            return s.contains("\"PreToolUse\"") || !s.contains("X-Emberbit-TTY")
+        case .codex:
+            return !s.contains("/emberbit/permission") || !s.contains("X-Emberbit-TTY")
+        case .gemini:
+            return !s.contains("Notification") || !s.contains("X-Emberbit-TTY")
+        case .claude:
+            return false
+        }
     }
 
     private func load() throws -> OJSON {
@@ -209,7 +227,7 @@ struct AgentSettingsSection: View {
                 }
             }
             .id(refresh)
-            Text(L("Codex: kurduktan sonra Codex'te /hooks ile hook'ları onayla; izinler çentikten verilebilir. Gemini ve Antigravity: durum gösterilir, onaylar kendi uygulamasında kalır.", "Codex: after installing, approve the hooks in Codex with /hooks; permissions can then be granted from the notch. Gemini & Antigravity: status only, approvals stay in their own app."))
+            Text(L("Codex: kurduktan sonra Codex'te /hooks ile hook'ları onayla; izinler çentikten verilebilir. Gemini: durum ve izin bildirimleri görünür. Antigravity: durum ve adımlar görünür, onaylar kendi uygulamasında kalır.", "Codex: after installing, approve the hooks in Codex with /hooks; permissions can then be granted from the notch. Gemini: status and permission notifications show in the notch. Antigravity: status and steps show in the notch; approvals stay in Antigravity."))
                 .font(.caption).foregroundStyle(.secondary)
             if let error { Text(error).foregroundStyle(.red).font(.callout) }
         }

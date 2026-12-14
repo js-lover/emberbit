@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- scripts/publish.sh uses the "## [x.y.z]" section as GitHub release notes and Sparkle update notes. Keep each bullet on one line. -->
 
+## [1.0.1] - Unreleased
+
+### Permissions and agents
+- Show waiting permission status in the notch even when a permission is deferred to the host terminal or IDE (fixes invisible approvals for Codex CLI and IDE-hosted Claude Code sessions).
+- Make Gemini CLI ToolPermission notification matching case-insensitive and include the requesting tool name in the status line.
+- Add terminal TTY and environment headers to Antigravity hooks so `agy` CLI sessions support tab focus and smart suppress.
+- Auto-upgrade outdated Codex, Gemini, and Antigravity hooks on startup.
+
 ## [1.0.0] - 2026-12-11
 
 First public release.
@@ -58,4 +66,5 @@ First public release.
 - Automatic migration from the pre-release name Clawd Notch.
 - Privacy and security documentation, MIT license.
 
+[1.0.1]: https://github.com/js-lover/emberbit/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/js-lover/emberbit/releases/tag/v1.0.0

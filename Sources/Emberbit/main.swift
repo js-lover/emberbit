@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Upgrade our own hook entries in place when they predate the current command format.
         if HookInstaller.isInstalled() && HookInstaller.isOutdated() { try? HookInstaller.install() }
-        for inst in AgentHookInstaller.all where inst.isLegacy() { try? inst.install() }
+        for inst in AgentHookInstaller.all where inst.isInstalled() && inst.isOutdated() { try? inst.install() }
 
         if HookInstaller.isInstalled() && !MenuBarScanner.axTrusted && !UserDefaults.standard.bool(forKey: "askedAX") {
             UserDefaults.standard.set(true, forKey: "askedAX")

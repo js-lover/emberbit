@@ -165,6 +165,77 @@ final class AgentEventsTests: XCTestCase {
         store.handle(event: ev3, termApp: "com.google.antigravity")
         XCTAssertEqual(store.sessions["ag-9"]?.recent.first?.text, "Düzenliyor · App.swift")
     }
+
+    @MainActor
+    func testAntigravityPreToolUseDetectsPermissionsQuestionsAndAvoidsDoubleCount() {
+        let store = SessionStore()
+        store.soundsOn = false
+        let base: [String: Any] = ["conversationId": "ag-perm", "workspacePaths": ["/w/app"], "cwd": "/w/app"]
+        func send(_ extra: [String: Any]) {
+            let ev = AgentEvents.normalize(base.merging(extra) { $1 }, agent: "antigravity")
+            store.handle(event: ev, termApp: "com.google.antigravity")
+        }
+
+        // 1) Normal sandboxed command -> working, not permission.
+        send(["hookEventName": "PreInvocation", "invocationNum": 0, "lastUserInput": "Run checks"])
+        send(["hookEventName": "PreToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "ls", "BypassSandbox": false]]])
+        XCTAssertEqual(store.sessions["ag-perm"]?.activity, .running)
+        XCTAssertEqual(store.sessions["ag-perm"]?.toolCount, 1)
+        // PostToolUse after PreToolUse does not double-count.
+        send(["hookEventName": "PostToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "ls"]]])
+        XCTAssertEqual(store.sessions["ag-perm"]?.toolCount, 1)
+
+        // 2) BypassSandbox: true -> immediately flags needsPermission + attentionPulse.
+        let pulseBefore = store.attentionPulse
+        send(["hookEventName": "PreToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "git push", "BypassSandbox": true, "toolSummary": "Push branch"]]])
+        XCTAssertEqual(store.sessions["ag-perm"]?.activity, .needsPermission)
+        XCTAssertTrue(store.sessions["ag-perm"]?.statusText.contains("Antigravity içinde onay bekliyor") ?? false)
+        XCTAssertTrue(store.sessions["ag-perm"]?.statusText.contains("Push branch") ?? false)
+        XCTAssertEqual(store.attentionPulse, pulseBefore + 1)
+
+        // 3) SafeToAutoRun: false (Antigravity IDE) -> also flags needsPermission.
+        send(["hookEventName": "PostToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "git push"]]])
+        send(["hookEventName": "PreToolUse", "toolCall": ["name": "run_command", "args": ["CommandLine": "rm -rf build", "SafeToAutoRun": false]]])
+        XCTAssertEqual(store.sessions["ag-perm"]?.activity, .needsPermission)
+
+        // 4) Write outside workspace -> flags needsPermission; write inside workspace or /tmp does not.
+        XCTAssertTrue(AgentEvents.antigravityNeedsPermission(rawName: "write_file", args: [:], filePath: "/Users/other/secret.txt", workspaces: ["/w/app"]))
+        XCTAssertFalse(AgentEvents.antigravityNeedsPermission(rawName: "write_file", args: [:], filePath: "/w/app/src/a.swift", workspaces: ["/w/app"]))
+        XCTAssertFalse(AgentEvents.antigravityNeedsPermission(rawName: "write_file", args: [:], filePath: "/tmp/scratch.txt", workspaces: ["/w/app"]))
+
+        // 5) ask_question -> waitingInput.
+        send(["hookEventName": "PostToolUse", "toolCall": ["name": "run_command", "args": [:]]])
+        send(["hookEventName": "PreToolUse", "toolCall": ["name": "ask_question", "args": [:]]])
+        XCTAssertEqual(store.sessions["ag-perm"]?.activity, .waitingInput)
+    }
+
+    @MainActor
+    func testGeminiPermissionNotificationDetailsAndCodexDeferredPermission() {
+        let store = SessionStore()
+        store.soundsOn = false
+        let notif = AgentEvents.normalize([
+            "session_id": "g-perm", "cwd": "/w/app", "hook_event_name": "Notification",
+            "notification_type": "tool_permission", "details": ["tool_name": "run_shell_command"],
+        ], agent: "gemini")
+        XCTAssertEqual(notif["notification_type"] as? String, "permission_prompt")
+        XCTAssertEqual(notif["tool_name"] as? String, "Bash")
+        store.handle(event: notif, termApp: "Apple_Terminal")
+        XCTAssertEqual(store.sessions["g-perm"]?.activity, .needsPermission)
+        XCTAssertTrue(store.sessions["g-perm"]?.statusText.contains("Bash") ?? false)
+
+        // Codex deferred permission (e.g. VS Code frontmost) still updates notch status instead of staying silent.
+        store.frontmostBundle = { "com.microsoft.VSCode" }
+        var replyData: Data?
+        let codexPerm = AgentEvents.normalize([
+            "session_id": "cx-1", "cwd": "/w/app", "hook_event_name": "PermissionRequest",
+            "tool_name": "Bash", "tool_input": ["command": "npm test"],
+        ], agent: "codex")
+        store.handlePermission(json: codexPerm, termApp: "vscode", reply: HookServer.Reply { replyData = $0 })
+        XCTAssertEqual(replyData, Data())
+        XCTAssertEqual(store.sessions["cx-1"]?.activity, .needsPermission)
+        XCTAssertTrue(store.sessions["cx-1"]?.statusText.contains("VS Code") ?? false)
+        XCTAssertTrue(store.sessions["cx-1"]?.statusText.contains("Bash") ?? false)
+    }
 }
 
 final class AgentInstallerTests: XCTestCase {
@@ -292,13 +363,15 @@ final class AgentInstallerTests: XCTestCase {
         let cmd = preInv["command"] as? String ?? ""
         XCTAssertTrue(cmd.contains("X-Emberbit-Agent: antigravity"))
         XCTAssertTrue(cmd.contains("com.google.antigravity"))
+        XCTAssertTrue(cmd.contains("X-Emberbit-TTY"))
         XCTAssertTrue(cmd.contains("printf '{}'"))
         XCTAssertNil(preInv["matcher"])
-        // Grouped tool events (observer-only: PreToolUse omitted so Antigravity permissions are never altered)
+        // Grouped tool events (observer-only: PreToolUse omitted because Antigravity requires an explicit decision)
         XCTAssertNil(eb["PreToolUse"])
         let postTool = try XCTUnwrap((eb["PostToolUse"] as? [[String: Any]])?.first)
         XCTAssertEqual(postTool["matcher"] as? String, "*")
         XCTAssertEqual((postTool["hooks"] as? [[String: Any]])?.first?["type"] as? String, "command")
+        XCTAssertFalse(inst.isOutdated())
         XCTAssertEqual(try String(contentsOf: inst.backupURL, encoding: .utf8), original)
 
         try inst.uninstall()
@@ -306,6 +379,16 @@ final class AgentInstallerTests: XCTestCase {
         let after = try object(file)
         XCTAssertNotNil(after["lint-checker"])
         XCTAssertNil(after["emberbit"])
+
+        // Older Antigravity install missing X-Emberbit-TTY or carrying PreToolUse is flagged outdated for auto-upgrade.
+        let oldJSON = #"{"emberbit":{"PostToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"curl http://127.0.0.1:47811/emberbit/event"}]}]}}"#
+        try oldJSON.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(inst.isInstalled())
+        XCTAssertTrue(inst.isOutdated())
+
+        let badPreJSON = #"{"emberbit":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"curl -H X-Emberbit-TTY http://127.0.0.1:47811/emberbit/event"}]}]}}"#
+        try badPreJSON.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertTrue(inst.isOutdated())
     }
 }
 

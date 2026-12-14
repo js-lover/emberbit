@@ -138,7 +138,16 @@ enum AgentEvents {
         case "AfterAgent":
             out["last_assistant_message"] = json["prompt_response"] as? String ?? ""
         case "Notification":
-            if json["notification_type"] as? String == "ToolPermission" { out["notification_type"] = "permission_prompt" }
+            let ntype = (json["notification_type"] as? String ?? "").lowercased()
+            if ntype.contains("permission") {
+                out["notification_type"] = "permission_prompt"
+                if let details = json["details"] as? [String: Any],
+                   let rawTool = details["tool_name"] as? String, !rawTool.isEmpty {
+                    let (mapped, _) = geminiTool(rawTool, details)
+                    out["tool_name"] = mapped
+                    if (out["message"] as? String ?? "").isEmpty { out["message"] = mapped }
+                }
+            }
         case "BeforeTool", "AfterTool":
             let (name, input) = geminiTool(json["tool_name"] as? String ?? "", json["tool_input"] as? [String: Any] ?? [:])
             out["tool_name"] = name
@@ -217,6 +226,13 @@ enum AgentEvents {
             let (name, input) = antigravityTool(rawName, rawArgs)
             out["tool_name"] = name
             out["tool_input"] = input
+            if event == "PreToolUse" {
+                var workspaces = (json["workspacePaths"] as? [String] ?? []).filter { !$0.isEmpty }
+                if !cwd.isEmpty, !workspaces.contains(cwd) { workspaces.append(cwd) }
+                if antigravityNeedsPermission(rawName: rawName, args: rawArgs, filePath: input["file_path"] as? String, workspaces: workspaces) {
+                    out["needs_permission"] = true
+                }
+            }
         case "Stop":
             if json["terminationReason"] as? String == "USER_CANCELED" {
                 out["hook_event_name"] = "Notification"
@@ -289,6 +305,29 @@ enum AgentEvents {
         default:
             return (name, i)
         }
+    }
+
+    /// Antigravity has no PermissionRequest hook, so PreToolUse flags calls that will pause for user approval:
+    /// unsandboxed commands (`BypassSandbox: true` / `SafeToAutoRun: false`) and writes outside the workspace.
+    static func antigravityNeedsPermission(rawName: String, args: [String: Any], filePath: String?, workspaces: [String]) -> Bool {
+        if rawName == "run_command" {
+            if (args["BypassSandbox"] as? Bool) == true { return true }
+            if let safe = args["SafeToAutoRun"] as? Bool, !safe { return true }
+            return false
+        }
+        let writeTools: Set<String> = ["write_file", "write_to_file", "edit_file", "replace_file_content", "multi_replace_file_content"]
+        if writeTools.contains(rawName), let path = filePath, path.hasPrefix("/"), !workspaces.isEmpty {
+            let norm = URL(fileURLWithPath: path).standardizedFileURL.path
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            let exempt = ["/tmp", "/private/tmp", home + "/.gemini"]
+            if exempt.contains(where: { norm == $0 || norm.hasPrefix($0 + "/") }) { return false }
+            let inside = workspaces.contains { ws in
+                let w = URL(fileURLWithPath: ws).standardizedFileURL.path
+                return norm == w || norm.hasPrefix(w + "/")
+            }
+            return !inside
+        }
+        return false
     }
 }
 

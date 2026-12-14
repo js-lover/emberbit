@@ -70,6 +70,8 @@ struct Session: Identifiable, Equatable {
     var recentTurns: [ChatTurn] = []
     var subagentTracker = SubagentTracker()
     var activeSubagents: [ActiveSubagent] { subagentTracker.active }
+    /// Tracks whether PreToolUse ran in the current turn so Antigravity PostToolUse fallback doesn't double-count.
+    var sawPreToolUse = false
     /// "claude", "codex", "gemini" or "antigravity" (see AgentEvents).
     var agent = "claude"
     var agentKind: AgentKind { AgentKind(header: agent) }
@@ -339,6 +341,7 @@ final class SessionStore: ObservableObject {
             s.summary = ""
             s.lastMessage = ""
             s.subagents = 0
+            s.sawPreToolUse = false
             if s.todos.allSatisfy({ $0.status == "completed" }) { s.todos = [] }
             // If the user previously left selection on an idle session, follow the newly active one.
             if let sel = selectedId, sel != sid,
@@ -351,12 +354,18 @@ final class SessionStore: ObservableObject {
             let tool = json["tool_name"] as? String ?? "?"
             let input = json["tool_input"] as? [String: Any] ?? [:]
             let d = ToolDescriber.describe(tool: tool, input: input)
+            let needsPerm = (json["needs_permission"] as? Bool) == true
             if s.startedAt == nil { s.startedAt = Date() }
+            s.sawPreToolUse = true
             let isAgent = tool == "Task" || tool == "Agent"
             if isAgent { s.subagents += 1 }
             // Parallel subagents fire tool events in bursts: throttle the headline so it doesn't flicker.
-            let throttled = s.subagents > 0 && !isAgent && Date().timeIntervalSince(s.lastStatusChange) < 1.2
-            if !throttled {
+            let throttled = s.subagents > 0 && !isAgent && !needsPerm && !d.activity.isAttention && Date().timeIntervalSince(s.lastStatusChange) < 1.2
+            if needsPerm {
+                s.activity = .needsPermission
+                s.statusText = L("\(s.targetAppName) içinde onay bekliyor · \(d.text)", "Waiting for approval in \(s.targetAppName) · \(d.text)")
+                s.lastStatusChange = Date()
+            } else if !throttled {
                 s.activity = d.activity
                 s.statusText = (s.subagents > 0 && !isAgent) ? L("\(s.subagents) alt ajan · \(d.text)", "\(L10n.count(s.subagents, "subagent")) · \(d.text)") : d.text
                 s.lastStatusChange = Date()
@@ -392,9 +401,8 @@ final class SessionStore: ObservableObject {
                                             status: "pending"))
                 }
             }
-            // Observer-only agents (Antigravity omits PreToolUse so it never alters tool permissions)
-            // report completed tools and plan steps on PostToolUse instead.
-            if s.agent == AgentKind.antigravity.rawValue, !postTool.isEmpty {
+            // Fallback for older Antigravity hook configs that only installed PostToolUse (no PreToolUse).
+            if s.agent == AgentKind.antigravity.rawValue, !s.sawPreToolUse, !postTool.isEmpty {
                 let d = ToolDescriber.describe(tool: postTool, input: postInput)
                 if s.startedAt == nil { s.startedAt = Date() }
                 s.toolCount += 1
@@ -433,7 +441,10 @@ final class SessionStore: ObservableObject {
             if type == "permission_prompt" || msg.localizedCaseInsensitiveContains("permission") {
                 if !hasPending {
                     s.activity = .needsPermission
-                    s.statusText = L("Terminalde onay bekliyor", "Waiting for approval in terminal")
+                    let tool = json["tool_name"] as? String ?? ""
+                    s.statusText = tool.isEmpty
+                        ? L("\(s.targetAppName) içinde onay bekliyor", "Waiting for approval in \(s.targetAppName)")
+                        : L("\(s.targetAppName) içinde onay bekliyor · \(tool)", "Waiting for approval in \(s.targetAppName) · \(tool)")
                 }
             } else if type == "idle_prompt" || msg.localizedCaseInsensitiveContains("waiting for your input") {
                 // Claude Code sends this after ~60 s with no new message: it just means "idle".
@@ -499,36 +510,72 @@ final class SessionStore: ObservableObject {
     // MARK: Permissions
 
     func handlePermission(json: [String: Any], termApp: String?, tty: String? = nil, env: String? = nil, reply: HookServer.Reply) {
-        guard approveFromNotch, let sid = json["session_id"] as? String else {
+        guard let sid = json["session_id"] as? String else {
             reply.respond(Data()); return
         }
         let tool = json["tool_name"] as? String ?? "?"
         let hookEvent = json["hook_event_name"] as? String ?? "PermissionRequest"
         // Questions are handled by the PreToolUse hook; if that one deferred to the terminal, don't ask twice.
         if tool == "AskUserQuestion" && hookEvent == "PermissionRequest" { reply.respond(Data()); return }
+        if !approveFromNotch {
+            deferPermission(json: json, sid: sid, tool: tool, termApp: termApp, tty: tty, env: env, alert: true, reply: reply)
+            return
+        }
         if hookEvent == "PermissionRequest" && autoApproved(json: json, sid: sid, tool: tool, reply: reply) { return }
 
-        // The user is already looking at this session's terminal: let Claude ask there as usual.
+        // The user is already looking at this session's terminal: let the agent ask there as usual.
         // With a known tty we check the exact tab, so another tab of the same terminal still gets the card.
         if terminalFirstWhenFront, let bundle = TerminalFocus.bundleId(for: termApp), frontmostBundle() == bundle {
             let target = TerminalTarget(bundle: bundle, tty: TerminalBridge.normalize(tty: tty), env: TermEnv.parse(env))
             if TerminalBackends.usesCustomFront(target) {
                 isFrontTarget(target) { [weak self] front in
-                    if front != false || self == nil { reply.respond(Data()); return }
+                    if front != false {
+                        self?.deferPermission(json: json, sid: sid, tool: tool, termApp: termApp, tty: tty, env: env, alert: false, reply: reply)
+                        if self == nil { reply.respond(Data()) }
+                        return
+                    }
                     self?.presentPermission(json: json, sid: sid, termApp: termApp, tty: tty, env: env, reply: reply)
                 }
                 return
             }
             guard let t = TerminalBridge.normalize(tty: tty), TerminalBridge.supports(bundle: bundle) else {
-                reply.respond(Data()); return
+                deferPermission(json: json, sid: sid, tool: tool, termApp: termApp, tty: tty, env: env, alert: false, reply: reply)
+                return
             }
             frontTTY(bundle) { [weak self] front in
-                if front == nil || front == t || self == nil { reply.respond(Data()); return }
+                if front == nil || front == t {
+                    self?.deferPermission(json: json, sid: sid, tool: tool, termApp: termApp, tty: tty, env: env, alert: false, reply: reply)
+                    if self == nil { reply.respond(Data()) }
+                    return
+                }
                 self?.presentPermission(json: json, sid: sid, termApp: termApp, tty: tty, env: env, reply: reply)
             }
             return
         }
         presentPermission(json: json, sid: sid, termApp: termApp, tty: tty, env: env, reply: reply)
+    }
+
+    /// Releases the hook back to the host terminal/app while still reflecting the waiting permission state in the notch
+    /// (important for Codex which has no Notification hook, and IDEs like VS Code / Antigravity without tab-level TTY detection).
+    private func deferPermission(json: [String: Any], sid: String, tool: String, termApp: String?, tty: String?, env: String?,
+                                 alert: Bool, reply: HookServer.Reply) {
+        reply.respond(Data())
+        var s = sessions[sid] ?? Session(id: sid, cwd: json["cwd"] as? String ?? "")
+        if let a = json["agent"] as? String, !a.isEmpty { s.agent = a }
+        if let termApp, !termApp.isEmpty { s.termApp = termApp }
+        if let t = TerminalBridge.normalize(tty: tty) { s.tty = t }
+        if let env { s.termEnv = TermEnv.parse(env) }
+        let isQuestion = tool == "AskUserQuestion"
+        s.activity = isQuestion ? .waitingInput : .needsPermission
+        s.statusText = isQuestion
+            ? L("Sana bir soru soruyor", "Has a question for you")
+            : L("\(s.targetAppName) içinde onay bekliyor · \(tool)", "Waiting for approval in \(s.targetAppName) · \(tool)")
+        s.lastUpdate = Date()
+        sessions[sid] = s
+        if alert {
+            if selectedId != sid { selectedId = nil }
+            attentionPulse += 1
+        }
     }
 
     private func presentPermission(json: [String: Any], sid: String, termApp: String?, tty: String?, env: String? = nil, reply: HookServer.Reply) {
