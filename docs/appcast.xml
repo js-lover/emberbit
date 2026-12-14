@@ -3,6 +3,23 @@
     <channel>
         <title>Emberbit</title>
         <item>
+            <title>1.0.1</title>
+            <pubDate>Mon, 14 Dec 2026 23:49:35 +0300</pubDate>
+            <link>https://github.com/js-lover/emberbit</link>
+            <sparkle:version>202612142348</sparkle:version>
+            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<ul>
+</ul><h4>Permissions and agents</h4><ul>
+<li>Show waiting permission status in the notch even when a permission is deferred to the host terminal or IDE (fixes invisible approvals for Codex CLI and IDE-hosted Claude Code sessions).</li>
+<li>Make Gemini CLI ToolPermission notification matching case-insensitive and include the requesting tool name in the status line.</li>
+<li>Add terminal TTY and environment headers to Antigravity hooks so `agy` CLI sessions support tab focus and smart suppress.</li>
+<li>Auto-upgrade outdated Codex, Gemini, and Antigravity hooks on startup.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/js-lover/emberbit/releases/download/v1.0.1/Emberbit-1.0.1.dmg" length="4945665" type="application/octet-stream" sparkle:edSignature="v2U596UU9t/EaopWONVfB3uEwkk/EaBwnOq7x4IBuCMKch5+XQKM1EA6dgyTs9MIvxwTMoLjV2y/fO0eEK3FCQ=="/>
+        </item>
+        <item>
             <title>1.0.0</title>
             <pubDate>Fri, 11 Dec 2026 04:18:17 +0300</pubDate>
             <link>https://github.com/js-lover/emberbit</link>

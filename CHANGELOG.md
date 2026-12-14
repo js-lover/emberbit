@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- scripts/publish.sh uses the "## [x.y.z]" section as GitHub release notes and Sparkle update notes. Keep each bullet on one line. -->
 
-## [1.0.1] - Unreleased
+## [1.0.1] - 2026-12-14
 
 ### Permissions and agents
 - Show waiting permission status in the notch even when a permission is deferred to the host terminal or IDE (fixes invisible approvals for Codex CLI and IDE-hosted Claude Code sessions).
